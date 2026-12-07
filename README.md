@@ -139,9 +139,36 @@ anysearch  上证指数 今日 收盘                       exit 1  30.7s  API E
 
 ## 什么时候别用它
 
-- **要读某个具体网页的正文**：它只做检索，不抓正文。用 `web_fetch` 之类的工具。
-- **要精确控制检索条件**（限定站点、时间段、语言）：Search API 的参数面很窄，做不到。
+- **要读某个具体网页的正文**：CLI 当前只返回检索结果（`need_content` 固定关闭），单个 URL 用 `web_fetch`。原因见下面的[为什么没有 fetch](#为什么没有-fetch)。
+- **要精确控制检索条件**：官方 Search API 其实支持查询语法——`site:`、`-site:`、`lang:`、`after:`、`before:`、`"精确短语"`、`-关键词`，直接写进 query 即可（本 CLI 把 query 原样透传）。但它是**语法糖**，不是结构化参数，复杂的过滤条件要自己拼。
 - **不能依赖 DeepSeek 服务**：这是单点。要兜底就得同时接第二家搜索 API。
+
+---
+
+## 为什么没有 fetch
+
+DeepSeek 同时开放了两个工具 API，价格完全一样：
+
+| API | 端点 | 计费 |
+|---|---|---|
+| Search | `POST /v1/tools/search` | ¥5 / 1000 次成功请求 |
+| Fetch | `POST /v1/tools/fetch` | ¥5 / 1000 次成功请求 |
+
+本 skill 只封了 Search。三个原因：
+
+**1. 同样的钱，Search 能一次拿多条正文。** Search 支持 `need_content: true`，此时每条结果的 `content` 就是网页正文（实测两条分别是 1263 / 1505 字符）；而 `count` **不影响计费**——官方文档写明「`count` 只控制返回的结果条数，不影响单次请求的价格」。所以 ¥0.005 能带回 `count` 条正文。单开 Fetch 是 ¥0.005 **一页**：读 5 个页面就是 5 次调用。Search 还比分页抓取少受一层 `QPS` 限制（Search 100 QPS，Fetch 25 且另有按目标域名的限制）。
+
+**2. harness 已经有免费的 `web_fetch`。** 本地直连抓取，返回真实 Markdown，不花钱。处理「用户给了你一个 URL」这种场景，它比调用远端 API 更省。
+
+**3. v1 的 `read` 实测过，确实不值。** 早期版本有 `read` 子命令，走的是 tools 模式的 `deepseek_read_url`。实测（给 `https://example.com/`）：网关确实发起 `server_tool_use{action:"read_link"}` 并抓取成功，但正文经 DeepSeek **加密通道**返回，CLI 拿不到原始页面字节，只能拿到**模型读完后复述的文本**。花约 ¥0.026 换一段转述，而不是原文——这是 v2.0.0 删掉 `read`、只保留 `search` 的直接原因。
+
+分工因此是明确的：
+
+- **检索**（一次多条、带摘要与日期）→ `dsh-search`
+- **抓某个具体 URL 的正文** → `web_fetch`
+
+> 想把正文也纳入检索结果：需要改两处，不只是打开开关。`search_api()` 里 `need_content` 目前固定 `False`；同时 `SearchHit` 与 `parse_search_api()` 都没有 `content` 字段，响应里的正文会被丢掉。两处都补上才能透传到输出。
+
 
 ---
 

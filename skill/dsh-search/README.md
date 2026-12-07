@@ -451,6 +451,7 @@ python -m unittest discover `
 - **tools 模式拿不到原始 HTML**：网页正文经 DeepSeek 加密通道返回，只能得到模型消化后的文本。
 - **tools 模式有日期锚点**：`search` 会自动注入「今天是 YYYY-MM-DD。」，避免「今天/最近」类问题错锚。
 - **两种模式互不影响**：切换 `Mode` 不需要改代码，也不用重新部署，下次调用即生效。
+- **只封了 Search，没封 Fetch**：DeepSeek 的 `/v1/tools/fetch` 与 `/v1/tools/search` 同价（¥5/1000 次成功请求）。不封它的理由：① Search 开 `need_content: true` 时每条结果都带正文，而 `count` 不影响计费，一次调用能拿多条正文，比一页一次调用划算；② harness 自带的 `web_fetch` 免费且返回真实 Markdown；③ v1 的 `read`（tools 模式的 `deepseek_read_url`）实测只能拿到模型转述、拿不到原始正文，按 token 计费约 ¥0.026/次。检索归本 skill，抓单页归 `web_fetch`。
 
 ---
 
