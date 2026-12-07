@@ -286,6 +286,13 @@ Windows 控制台常为 GBK（代码页 936）。CLI 已做兼容：遇到底层
 
 ## 安装
 
+从仓库克隆后，安装脚本在 `skill/newsearch/` 下，必须先 `cd` 进去（脚本会自检同目录有没有 `SKILL.md`）：
+
+```bash
+git clone https://github.com/denvor/dsh-search.git
+cd dsh-search/skill/newsearch
+```
+
 | 平台 | 脚本 |
 |---|---|
 | Windows | `install.ps1` |

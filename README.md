@@ -1,28 +1,122 @@
 # newsearch
 
-给 [DSH](https://github.com/deepseek-ai)（DeepSeek Harness）用的网页检索 skill：通过 DeepSeek 的检索能力查实时信息，**两种模式**在配置文件里切换。
+**把 DeepSeek 官方的网页检索能力，做成一条任何模型都能调的命令行。**
+
+`newsearch` 是一个 DSH（DeepSeek Harness）技能，它把 DeepSeek 的检索服务包成一个零依赖的 CLI：给一个查询，拿回结构化的网页检索结果。它本身不是模型，不生成答案——正因如此，任何 LLM、任何 harness、甚至一个 shell 脚本都能用它。
+
+- 版本 `2.0.0`，Python 3.10+，**零第三方依赖**（只用标准库）
+- 112 项单元测试
+- 只做检索，不做正文抓取
+
+两种调用方式，在 `runtime.conf` 里选：
 
 | 模式 | 做什么 | 依赖 | 输出 | 速度 |
 |---|---|---|---|---|
-| `api`（缺省） | 直接调 DeepSeek **Search API** | 只需要一个 API key | 原始检索结果 JSON | ~0.7s |
+| `api`（缺省） | 直接调 DeepSeek **Search API** | 只需要一个 API key | 结构化检索结果 | ~0.7s |
 | `tools` | 经 `/v1/messages` 的**服务端搜索工具** | 需要支持该工具的模型 | 模型写好的答案 + 引用 | ~8s |
 
-`api` 模式**不经过任何模型**，所以任何 LLM、任何 harness 都能用——它只负责把网页检索结果取回来，答案由调用方的模型自己写。
+---
 
-- 版本 `2.0.0`，Python 3.10+，**零第三方依赖**（只用标准库）
-- 只做搜索，不做正文抓取
-- 112 项单元测试
+## 它解决什么问题
+
+模型要回答「最近」「今天」这类问题，必须联网。联网这一步有三种做法，各有各的坑：
+
+| 做法 | 坑 |
+|---|---|
+| 自己爬搜索引擎页面 | 反爬、DOM 一改就废、没有稳定字段、没有 SLA |
+| 让模型调内置的 `web_search` | 绑死在某个厂商的 harness 里，换模型/换框架就得重写 |
+| **调官方搜索 API** | 唯一问题是「贵不贵、麻不麻烦」 |
+
+`newsearch` 走的是第三条，并且把「贵」和「麻烦」都压到了很低。
+
+## 好处
+
+**1. 不绑模型。** `api` 模式是纯检索原语：请求里只有 `query` 和 `count`，没有任何模型参与。你在 DSH 里用 DeepSeek、换成 Qwen、换成本地部署的模型，或者干脆在 CI 脚本里调用，行为完全一致。国内几家的搜索 API 基本都挂在各自的模型平台上（账户、鉴权、计费绑在一起），海外那几家虽然是独立 REST API，但要解决出海链路——这是结构性的差别。
+
+**2. 便宜到接近免费。** 按 DeepSeek 官方定价，一次成功检索 **¥0.005**——一元钱两百次。
+
+**3. 失败不计费。** 官方口径是「HTTP 200 且结果非空」才算一次成功请求。重试、超时、网关抽风都不花钱。按次计费的搜索 API 里，这一条并不常见。
+
+**4. 快。** `api` 模式实测 **~0.7 秒**；`tools` 模式因为要塞给模型推理，**~8 秒**。在 agent 的工具循环里，这个差值是线性叠加到总耗时上的。
+
+**5. 结果密度高。** 每条结果同时给 `snippet`（原文片段）、`summary`（更长的提炼）、`date`、`site_name`：
+
+```json
+{
+  "title": "涉及中国国产算力，DeepSeek再开源",
+  "url": "https://baijiahao.baidu.com/s?id=...",
+  "snippet": "DeepSeek宣布正式开源DeepInfer...",
+  "summary": "...",
+  "date": "2026-12-02T16:00:00+00:00",
+  "site_name": "光明网"
+}
+```
+
+`date` 和 `site_name` 是很多搜索 API 不给的，而它们恰好是「判断信息是否过时、来源是否可信」最需要的两个字段。
+
+**6. `tools` 模式的检索本身是免费的。** DeepSeek 自 2026-11-18 起，服务端搜索与网页抓取的工具调用不再单独计费，结果拼进上下文按 token 计。所以 `tools` 模式只花模型 token 的钱。
+
+**7. 零依赖、可审计。** 一个 `.py` 文件，标准库实现，没有 pip/npm 依赖树；本地按天记日志（耗时、结果数、费用、可选查询正文），出问题能查。
+
+## 和其他方案比
+
+### vs. 网页搜索 / 内置 web_search
+
+内置 `web_search` 是 harness 送的，换框架就没了，而且通常只回一句话的短片段。手动/自动爬搜索结果页则永远在和反爬、DOM 变更搏斗。`newsearch` 是稳定接口 + 固定字段，代价是**排序和召回由 DeepSeek 决定**，你不能指定站点、时间范围或语言——要精确控制就得自己写。
+
+### vs. 其他 AI 服务商的搜索 API
+
+下面是我在 2026-12 前后调研到的公开报价，**各家会调价，以官网为准**：
+
+| 服务 | 计费 | 折算到每千次 |
+|---|---|---|
+| **DeepSeek Search** | ¥5 / 1000 次成功请求 | **¥5** |
+| 火山引擎 | ¥6 / 1000 次 | ¥6 |
+| 阿里云 IQS LiteBasic | — | ¥8 |
+| 智谱 `search_std` | ¥0.01 / 次 | ¥10 |
+| 博查 Bocha | ¥0.036 / 次 | ¥36 |
+| 阿里云 IQS 标准版 | — | ¥30–42 |
+| Brave Search API | $5 / 1000 次 | ≈ ¥36 |
+| Tavily（basic） | $8 / 1000 次 | ≈ ¥58 |
+
+差的是**一个数量级**。另外两个现实因素：海外 API 需要出海链路，且 Bing Search API 已于 2025-08 退役、Google CSE 也在收缩——把检索依赖挂在它们身上有断供风险。
+
+### vs. 免费方案（如 anysearch）
+
+anysearch 这类免费 skill 很实用：零成本、支持垂直域搜索/批量/URL 提取。实测它在 **~1.6 秒**返回，结果比 `newsearch` 更浅——摘要短，通常没有 `date` / `site_name`。
+
+所以选择很直接：
+
+- **只要链接列表、能自己抓正文** → anysearch 就够，且免费
+- **要能直接喂给模型的高密度摘要 + 时间锚点** → `newsearch`，¥0.005 一次，边际成本可以忽略
+
+## 什么时候别用它
+
+- **要读某个具体网页的正文**：它只做检索，不抓正文。用 `web_fetch` 之类的工具。
+- **要精确控制检索条件**（限定站点、时间段、语言）：Search API 的参数面很窄，做不到。
+- **不能依赖 DeepSeek 服务**：这是单点。要兜底就得同时接第二家搜索 API。
 
 ---
 
 ## 安装
+
+### 1. 克隆仓库
+
+```bash
+git clone https://github.com/denvor/dsh-search.git
+cd dsh-search
+```
+
+不想用 git 的话，下 ZIP 解压后效果一样。
+
+### 2. 从技能目录执行安装脚本
 
 | 平台 | 脚本 |
 |---|---|
 | Windows | [`skill/newsearch/install.ps1`](skill/newsearch/install.ps1) |
 | Linux / macOS | [`skill/newsearch/install.sh`](skill/newsearch/install.sh) |
 
-脚本必须和 `SKILL.md` 放在同一目录（它会自检），所以从 `skill/newsearch/` 里执行：
+脚本必须和 `SKILL.md` 放在同一目录（它会自检），所以要先 `cd` 进去：
 
 ```powershell
 cd skill\newsearch
@@ -39,6 +133,14 @@ cd skill/newsearch
 安装器做的事：复制文件 → 处理 `.env` → 按需创建 venv → 生成 `runtime.conf`（写入真实绝对路径）→ 自检。
 
 > 目标已存在时会自动备份到 `<目标父目录>/.backups/`，并且不会覆盖你原有的 `.env`。
+
+### 3. 填 key
+
+安装器会生成 `.env` 模板（已有则原样保留）。编辑它，至少填 `API_KEY`；`tools` 模式还需要 `BASE_URL`（见[配置](#配置)）：
+
+```bash
+${EDITOR:-notepad} ~/.dsh/skills/newsearch/.env
+```
 
 ### 常用参数
 
@@ -149,3 +251,4 @@ python -m unittest discover -s skill/newsearch/scripts -p "test_newsearch_cli.py
 
 - 检索本身由 DeepSeek 的 Search API / 服务端搜索工具完成。本仓库不含检索实现，只负责调用与格式化。
 - `tools` 模式的费用按 DeepSeek peak 价常量估算（可在 `newsearch_cli.py` 顶部改），是参考值，不是账单承诺。
+- 报价数据是调研快照，会变；承诺以 DeepSeek 官方页面为准。
