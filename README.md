@@ -207,6 +207,46 @@ LogQuery: true
 
 > `Command` 是这台机器上的真实绝对路径。Windows 上解释器是 `<skill>\.venv\Scripts\python.exe`，路径分隔符用 `\`；上面是 Linux / macOS 的形态。
 
+### 经 newapi 转发官方 DeepSeek API
+
+很多人不是直连 `api.deepseek.com`，而是把官方 key 交给 newapi（[QuantumNous/new-api](https://github.com/QuantumNous/new-api)），由它统一分发、限额、记账。这条路能用，但有**两个坑**。
+
+#### ① newapi 版本必须 ≥ `v1.0.0-rc.45`
+
+`/v1/tools/search` 和 `/v1/tools/fetch` 的转发是 **v1.0.0-rc.45**（2026-10-16）才加的，对应 PR [#7867](https://github.com/QuantumNous/new-api/pull/7867)「support V4.1 Flash, the Search and Fetch APIs」。
+
+| 版本 | 与本 skill 相关的变化 |
+|---|---|
+| `v1.0.0-rc.45` | 首次支持转发 `/v1/tools/search`、`/v1/tools/fetch`（**api 模式的最低要求**） |
+| `v1.0.0-rc.49` | 「高级自定义渠道」可选用这两个入口路径 |
+| `v1.0.0-rc.52` | 最新（2026-11-27）；另有 DeepSeek 端点元数据上报的修复 |
+
+版本低于 rc.45 时，api 模式会拿到 **404**——不是 key 错，是网关根本没有这个路由。
+
+#### ② base 和 key 必须**全部**填 newapi 的
+
+最容易犯的错是「一半填官方、一半填网关」。四个值要么全官方、要么全 newapi，不能混：
+
+| 位置 | 直连官方 | 经 newapi |
+|---|---|---|
+| `.env` `BASE_URL` | `https://api.deepseek.com/anthropic` | `https://<你的 newapi>`（**不带 `/v1`**，CLI 自己拼 `/v1/messages`） |
+| `.env` `API_KEY` | DeepSeek 官方 key | **newapi 令牌** |
+| `.env` `SEARCH_API_KEY`（可选） | 官方 key | **newapi 令牌** |
+| `runtime.conf` `SearchApiBaseURL` | `https://api.deepseek.com/v1/tools` | `https://<你的 newapi>/v1/tools`（写到 `/v1/tools` 为止） |
+
+DeepSeek 官方 key 只出现在 **newapi 后台的渠道配置**里，不写进本 skill 的任何文件。
+
+> 位置提示：`BASE_URL` / `API_KEY` 在 `.env` 里，`runtime.conf` 只管 `Mode` 和 `SearchApiBaseURL`。这两份文件都在 skill 目录下。
+
+#### 常见现象对照
+
+| 现象 | 多半是 |
+|---|---|
+| api 模式 404 | newapi 版本 < `v1.0.0-rc.45`，或渠道没开 Search |
+| api 模式 401 | `API_KEY` / `SEARCH_API_KEY` 填了官方 key 而不是 newapi 令牌 |
+| tools 模式 400，或响应里没有被识别的 `deepseek_web_search` 结果 | 渠道模型不支持服务端搜索工具，或 newapi 没把 `tools` 透传下去 |
+| tools 模式 404（打到 `/v1/v1/messages`） | `BASE_URL` 写成了 `https://<newapi>/v1` —— 多了 `/v1` |
+
 ---
 
 ## 用法

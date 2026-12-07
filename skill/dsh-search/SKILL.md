@@ -100,6 +100,15 @@ Invoke-Expression "$cmd search '查询内容' --count 5"
 
 Mode 写错（如 `Mode: banana`）会以退出码 2 报配置错误，不会静默回退。
 
+### 经 newapi 转发时
+
+若凭据来自 newapi 网关（而非直连 `api.deepseek.com`），两个前提：
+
+1. **newapi ≥ `v1.0.0-rc.45`**。`/v1/tools/search` 的转发是该版本才有的（PR #7867）；更早的版本 api 模式会返回 404。高级自定义渠道要用这两个入口路径需 `v1.0.0-rc.49` 起。
+2. **base 与 key 全部用 newapi 的，不能混填**：`BASE_URL=https://<你的 newapi>`（不带 `/v1`）、`API_KEY` 与 `SEARCH_API_KEY` 填 newapi 令牌、`SearchApiBaseURL=https://<你的 newapi>/v1/tools`。DeepSeek 官方 key 只放在 newapi 后台的渠道里。
+
+注意 `BASE_URL` / `API_KEY` 在 `.env` 里，`runtime.conf` 只管 `Mode` 与 `SearchApiBaseURL`。
+
 ## 输出
 
 ### api 模式（JSON）

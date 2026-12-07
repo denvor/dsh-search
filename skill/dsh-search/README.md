@@ -180,6 +180,23 @@ LogQuery: true
 
 **`SearchApiBaseURL` 的推导规则**：留空时取 `BASE_URL` 的 scheme+host（丢弃路径）再拼 `/v1/tools`。例如 `https://gw.example.com/anthropic` → `https://gw.example.com/v1/tools`。所以只要 `BASE_URL` 指向正确的主机，api 模式无需额外配置。
 
+### 经 newapi 转发官方 DeepSeek API
+
+用 [newapi](https://github.com/QuantumNous/new-api) 把官方 key 统一收口是常见做法，但有两个前提：
+
+**① newapi ≥ `v1.0.0-rc.45`**（2026-10-16）。`/v1/tools/search`、`/v1/tools/fetch` 的转发是这个版本才加的（PR #7867）。版本更早时 api 模式会拿到 **404**——不是 key 的问题，是网关没有这条路由。「高级自定义渠道」想用这两个入口路径则需要 `v1.0.0-rc.49` 起；当前最新是 `v1.0.0-rc.52`。
+
+**② base 与 key 必须全部填 newapi 的**，不能一半官方一半网关：
+
+| 位置 | 直连官方 | 经 newapi |
+|---|---|---|
+| `.env` `BASE_URL` | `https://api.deepseek.com/anthropic` | `https://<你的 newapi>`（不带 `/v1`） |
+| `.env` `API_KEY` | DeepSeek 官方 key | newapi 令牌 |
+| `.env` `SEARCH_API_KEY`（可选） | 官方 key | newapi 令牌 |
+| `runtime.conf` `SearchApiBaseURL` | `https://api.deepseek.com/v1/tools` | `https://<你的 newapi>/v1/tools` |
+
+官方 key 只放在 newapi 后台的渠道配置里，不进 skill 的任何文件。
+
 ---
 
 ## 输出格式
