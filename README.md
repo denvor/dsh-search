@@ -11,7 +11,7 @@
 
 - 版本 `2.0.0`，Python 3.10+，**零第三方依赖**（只用标准库）
 - 只做搜索，不做正文抓取
-- 111 项单元测试
+- 112 项单元测试
 
 ---
 
@@ -128,7 +128,7 @@ skill/newsearch/
   runtime.conf             运行配置（安装时生成）
   scripts/
     newsearch_cli.py       CLI 本体
-    test_newsearch_cli.py  111 项单元测试
+    test_newsearch_cli.py  112 项单元测试
 ```
 
 ---

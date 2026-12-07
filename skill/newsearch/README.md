@@ -389,7 +389,7 @@ python -m unittest discover `
 
 **判断依据看 stderr 里的 `Ran N tests` / `OK` 行**，不要只看 PowerShell 退出码——部分测试会故意触发 argparse 报错，stderr 有输出会让 `$LASTEXITCODE` 看起来是 1。
 
-当前 111 项测试：
+当前 112 项测试：
 
 | 测试类 | 关注点 |
 |---|---|

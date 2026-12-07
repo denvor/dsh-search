@@ -481,13 +481,32 @@ def format_pretty(result: SearchResult) -> str:
 # 策略：优先让 stdout 以 errors="replace" 重新配置；失败则逐字符降级。
 
 
+def _is_tty(stream) -> bool:
+    """流是否连着真实终端。"""
+    try:
+        return bool(stream.isatty())
+    except (AttributeError, ValueError, OSError):
+        return False
+
+
 def _reconfigure_stdout(stream) -> None:
-    """尝试把流重置为「不可编码字符替换为 ?」，而不是抛异常。"""
+    """把流重置为「不可编码字符替换为 ?」，并在重定向时固定 UTF-8。
+
+    真实终端不用管编码：Windows 上 Python 走 WriteConsoleW，与代码页无关。
+    但只要 stdout 不是终端（管道、重定向到文件），Python 就退回 locale 编码，
+    中文 Windows 下是 GBK；而消费方（PowerShell 7、各种 harness、jq、cat）普遍
+    按 UTF-8 解码，中文会整片变成乱码。所以重定向时显式用 UTF-8。
+
+    显式设置了 PYTHONIOENCODING 时尊重用户的选择，不覆盖。
+    """
     reconfigure = getattr(stream, "reconfigure", None)
     if not callable(reconfigure):
         return
+    kwargs = {"errors": "replace"}
+    if not os.environ.get("PYTHONIOENCODING") and not _is_tty(stream):
+        kwargs["encoding"] = "utf-8"
     try:
-        reconfigure(errors="replace")
+        reconfigure(**kwargs)
     except (ValueError, OSError, AttributeError):
         pass
 

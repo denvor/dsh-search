@@ -3,6 +3,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -665,6 +666,10 @@ class ConsoleEncodingTest(unittest.TestCase):
             def __init__(self):
                 super().__init__(self_raw, encoding="gbk", newline="")
 
+            def isatty(self):
+                # 真实控制台是 tty：_reconfigure_stdout 不会去改它的编码
+                return True
+
         self_raw = self._raw
         return GbkStream()
 
@@ -734,6 +739,25 @@ class ConsoleEncodingTest(unittest.TestCase):
         self.assertEqual(code, 0)
         stream.flush()
         self.assertIn("答案有", self._decoded())
+
+
+class PipedEncodingTest(unittest.TestCase):
+    """重定向 / 管道输出必须是 UTF-8。
+
+    真实终端由 Python 走 WriteConsoleW，编码无关紧要；但只要 stdout 不是终端，
+    Python 就退回 locale 编码（中文 Windows 是 GBK），而消费方——PowerShell 7、
+    harness、jq、cat——普遍按 UTF-8 解码，中文会整片变成乱码。
+    这里用子进程复现管道场景，严格按 UTF-8 解码。
+    """
+
+    def test_help_is_utf8_when_piped(self):
+        cli = os.path.join(os.path.dirname(os.path.abspath(__file__)), "newsearch_cli.py")
+        proc = subprocess.run([sys.executable, cli, "--help"], capture_output=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        # 严格解码：GBK 字节会在这里抛 UnicodeDecodeError
+        text = proc.stdout.decode("utf-8")
+        self.assertIn("联网检索", text)
+        self.assertNotIn("\ufffd", text)
 
 
 class QueryLogTest(unittest.TestCase):
