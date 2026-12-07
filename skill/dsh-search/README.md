@@ -1,4 +1,4 @@
-# newsearch
+# dsh-search
 
 通过 DeepSeek 检索网页，**两种工作模式**，在配置文件里切换：
 
@@ -82,8 +82,8 @@ BASE_URL=https://your-gateway.example.com/
 ### 2. 跑一次
 
 ```powershell
-$py  = "$env:USERPROFILE\.dsh\skills\newsearch\.venv\Scripts\python.exe"
-$cli = "$env:USERPROFILE\.dsh\skills\newsearch\scripts\newsearch_cli.py"
+$py  = "$env:USERPROFILE\.dsh\skills\dsh-search\.venv\Scripts\python.exe"
+$cli = "$env:USERPROFILE\.dsh\skills\dsh-search\scripts\dsh_search_cli.py"
 
 & $py $cli search "今天的A股行情" --count 5 --pretty
 ```
@@ -93,8 +93,8 @@ $cli = "$env:USERPROFILE\.dsh\skills\newsearch\scripts\newsearch_cli.py"
 ## 命令行用法
 
 ```text
-newsearch search <QUERY> [选项]
-newsearch --version
+dsh-search search <QUERY> [选项]
+dsh-search --version
 ```
 
 ### 选项
@@ -157,7 +157,7 @@ newsearch --version
 
 ```
 Runtime: python
-Command: /home/you/.dsh/skills/newsearch/.venv/bin/python /home/you/.dsh/skills/newsearch/scripts/newsearch_cli.py
+Command: /home/you/.dsh/skills/dsh-search/.venv/bin/python /home/you/.dsh/skills/dsh-search/scripts/dsh_search_cli.py
 Mode: api
 SearchApiBaseURL: https://your-gateway.example.com/v1/tools
 Log: true
@@ -296,11 +296,11 @@ Windows 控制台常为 GBK（代码页 936）。CLI 已做兼容：遇到底层
 
 ## 安装
 
-从仓库克隆后，安装脚本在 `skill/newsearch/` 下，必须先 `cd` 进去（脚本会自检同目录有没有 `SKILL.md`）：
+从仓库克隆后，安装脚本在 `skill/dsh-search/` 下，必须先 `cd` 进去（脚本会自检同目录有没有 `SKILL.md`）：
 
 ```bash
 git clone https://github.com/denvor/dsh-search.git
-cd dsh-search/skill/newsearch
+cd dsh-search/skill/dsh-search
 ```
 
 | 平台 | 脚本 |
@@ -320,14 +320,14 @@ cd dsh-search/skill/newsearch
 ./install.sh
 ```
 
-默认：装到 `~/.dsh/skills/newsearch`，在技能目录下建 `.venv`，`Mode: api`。
+默认：装到 `~/.dsh/skills/dsh-search`，在技能目录下建 `.venv`，`Mode: api`。
 
 ### 常用参数
 
 | PS1 | SH | 说明 | 默认 |
 |---|---|---|---|
 | `-Python` | `--python` | `venv` \| `system` \| 解释器路径 | `venv` |
-| `-Dest` | `--dest` | 安装目标 | `~/.dsh/skills/newsearch` |
+| `-Dest` | `--dest` | 安装目标 | `~/.dsh/skills/dsh-search` |
 | `-Mode` | `--mode` | `api` \| `tools` | `api` |
 | `-SearchApiBaseUrl` | `--search-api-base-url` | Search API base（写到 `/v1/tools`） | 空（按 `BASE_URL` 推导） |
 | `-Force` | `--force` | 目标已存在时直接覆盖 | 关闭 |
@@ -337,7 +337,7 @@ cd dsh-search/skill/newsearch
 ### 安全行为
 
 - **目标已存在 → 自动备份**到 `<目标父目录>/.backups/<目标名>.bak-<时间戳>`，只有 `-Force` / `--force` 才跳过
-  - 备份**刻意不放在技能根目录**：DSH 会把技能根下任何含 `SKILL.md` 的子目录当成候选技能，`newsearch.bak-xxx` 这种兄弟目录会和正式版撞名（同名去重后旧副本被丢弃，但它仍会被扫描，而且一旦正式版缺失就会顶上来）
+  - 备份**刻意不放在技能根目录**：DSH 会把技能根下任何含 `SKILL.md` 的子目录当成候选技能，`dsh-search.bak-xxx` 这种兄弟目录会和正式版撞名（同名去重后旧副本被丢弃，但它仍会被扫描，而且一旦正式版缺失就会顶上来）
 - **已有 `.env` → 保留不动**（即使目录被重建，也会先暂存再放回）
 - **没有 `.env` → 生成模板**并提示填写
 - **失败返回退出码 1**
@@ -347,7 +347,7 @@ cd dsh-search/skill/newsearch
 ### 安装后验证
 
 ```powershell
-$dest = "$env:USERPROFILE\.dsh\skills\newsearch"
+$dest = "$env:USERPROFILE\.dsh\skills\dsh-search"
 $cmd = ((Get-Content "$dest\runtime.conf" -Encoding utf8) | Where-Object { $_ -match '^Command:' }) -replace '^Command:\s*', ''
 Invoke-Expression "$cmd --version"
 ```
@@ -362,7 +362,7 @@ Invoke-Expression "$cmd --version"
 
 ### tools 模式
 
-按 DeepSeek peak 价估算，`--pretty` 末尾输出，JSON 的 `cost` 为分项。价格常量在 `newsearch_cli.py` 顶部（元 / 百万 token），可直接改：
+按 DeepSeek peak 价估算，`--pretty` 末尾输出，JSON 的 `cost` 为分项。价格常量在 `dsh_search_cli.py` 顶部（元 / 百万 token），可直接改：
 
 ```python
 PRICE_INPUT = 2.0        # 输入
@@ -376,18 +376,18 @@ PRICE_OUTPUT = 8.0       # 输出
 
 ## 部署（开发场景）
 
-仓库内 `skill/newsearch/` 是**唯一真源**，用户级目录是部署副本。
+仓库内 `skill/dsh-search/` 是**唯一真源**，用户级目录是部署副本。
 
 ```powershell
-Copy-Item .\skill\newsearch\* `
-          "$env:USERPROFILE\.dsh\skills\newsearch\" -Recurse -Force
+Copy-Item .\skill\dsh-search\* `
+          "$env:USERPROFILE\.dsh\skills\dsh-search\" -Recurse -Force
 ```
 
 部署后校验：
 
 ```powershell
-(Get-FileHash .\skill\newsearch\scripts\newsearch_cli.py).Hash -eq `
-(Get-FileHash "$env:USERPROFILE\.dsh\skills\newsearch\scripts\newsearch_cli.py").Hash
+(Get-FileHash .\skill\dsh-search\scripts\dsh_search_cli.py).Hash -eq `
+(Get-FileHash "$env:USERPROFILE\.dsh\skills\dsh-search\scripts\dsh_search_cli.py").Hash
 ```
 
 > **改了源码务必重新部署**。曾出现测试全绿但实际运行的是旧副本的情况。
@@ -400,8 +400,8 @@ Copy-Item .\skill\newsearch\* `
 
 ```powershell
 python -m unittest discover `
-    -s "skill\newsearch\scripts" `
-    -p "test_newsearch_cli.py"
+    -s "skill\dsh-search\scripts" `
+    -p "test_dsh_search_cli.py"
 ```
 
 **判断依据看 stderr 里的 `Ran N tests` / `OK` 行**，不要只看 PowerShell 退出码——部分测试会故意触发 argparse 报错，stderr 有输出会让 `$LASTEXITCODE` 看起来是 1。

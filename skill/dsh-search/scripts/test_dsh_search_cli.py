@@ -1,4 +1,4 @@
-"""newsearch CLI 的单元测试（unittest，零第三方依赖）。"""
+"""dsh-search CLI 的单元测试（unittest，零第三方依赖）。"""
 import io
 import json
 import os
@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import newsearch_cli  # noqa: E402
+import dsh_search_cli  # noqa: E402
 
 
 class ConfigTest(unittest.TestCase):
@@ -48,46 +48,46 @@ class ConfigTest(unittest.TestCase):
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"
         )
         before = os.path.exists(skill_env)
-        with mock.patch.object(newsearch_cli, "SEARCH_DIRS", [self._tmp]):
-            with self.assertRaises(newsearch_cli.MissingConfigError):
-                newsearch_cli.load_config()
+        with mock.patch.object(dsh_search_cli, "SEARCH_DIRS", [self._tmp]):
+            with self.assertRaises(dsh_search_cli.MissingConfigError):
+                dsh_search_cli.load_config()
         self.assertEqual(os.path.exists(skill_env), before)
 
     def test_load_config_reads_injected_search_dirs(self):
         os.makedirs(os.path.join(self._tmp, "sub"))
         with open(os.path.join(self._tmp, "sub", ".env"), "w", encoding="utf-8") as f:
             f.write("BASE_URL=https://injected/\nAPI_KEY=sk-inj\n")
-        with mock.patch.object(newsearch_cli, "SEARCH_DIRS", [self._tmp, os.path.join(self._tmp, "sub")]):
-            cfg = newsearch_cli.load_config()
+        with mock.patch.object(dsh_search_cli, "SEARCH_DIRS", [self._tmp, os.path.join(self._tmp, "sub")]):
+            cfg = dsh_search_cli.load_config()
         self.assertEqual(cfg.base_url, "https://injected/")
 
     def test_parse_env_file_basic(self):
         p = self._write_env('# 注释\n\nBASE_URL="https://x/"\nAPI_KEY=sk-1\n')
-        d = newsearch_cli.parse_env_file(p)
+        d = dsh_search_cli.parse_env_file(p)
         self.assertEqual(d["BASE_URL"], "https://x/")
         self.assertEqual(d["API_KEY"], "sk-1")
 
     def test_load_config_alias_keys(self):
         p = self._write_env("BASEURL=https://gw/\nAPIKEY=sk-2\n")
-        with mock.patch.object(newsearch_cli, "SEARCH_DIRS", [self._tmp]):
-            cfg = newsearch_cli.load_config(env_path=p)
+        with mock.patch.object(dsh_search_cli, "SEARCH_DIRS", [self._tmp]):
+            cfg = dsh_search_cli.load_config(env_path=p)
         self.assertEqual(cfg.base_url, "https://gw/")
         self.assertEqual(cfg.api_key, "sk-2")
         self.assertEqual(cfg.model, "deepseek-v4-flash")
 
     def test_load_config_missing_keys(self):
         p = self._write_env("BASE_URL=https://gw/\n")
-        with mock.patch.object(newsearch_cli, "SEARCH_DIRS", [self._tmp]):
-            with self.assertRaises(newsearch_cli.MissingConfigError):
-                newsearch_cli.load_config(env_path=p)
+        with mock.patch.object(dsh_search_cli, "SEARCH_DIRS", [self._tmp]):
+            with self.assertRaises(dsh_search_cli.MissingConfigError):
+                dsh_search_cli.load_config(env_path=p)
 
     def test_env_path_alias_beats_cwd_canonical(self):
         self._write_env("BASE_URL=https://cwd/\nAPI_KEY=cwd-key\n")
         p = os.path.join(self._tmp, "alias.env")
         with open(p, "w", encoding="utf-8") as f:
             f.write("BASEURL=https://alias/\nAPIKEY=alias-key\n")
-        with mock.patch.object(newsearch_cli, "SEARCH_DIRS", [self._tmp]):
-            cfg = newsearch_cli.load_config(env_path=p)
+        with mock.patch.object(dsh_search_cli, "SEARCH_DIRS", [self._tmp]):
+            cfg = dsh_search_cli.load_config(env_path=p)
         self.assertEqual(cfg.base_url, "https://alias/")
         self.assertEqual(cfg.api_key, "alias-key")
 
@@ -100,16 +100,16 @@ class RequestParseTest(unittest.TestCase):
             captured.update(url=url, headers=headers, body=body, timeout=timeout)
             return {"model": "deepseek-v4-flash", "content": [], "usage": {}}
 
-        cfg = newsearch_cli.Config("https://gw/", "sk-test-sentinel", "deepseek-v4-flash")
-        with mock.patch.object(newsearch_cli, "_http_post", fake):
-            newsearch_cli.send_message(
-                cfg, "q", newsearch_cli.SEARCH_TOOL, 300, 30.0, with_date=True
+        cfg = dsh_search_cli.Config("https://gw/", "sk-test-sentinel", "deepseek-v4-flash")
+        with mock.patch.object(dsh_search_cli, "_http_post", fake):
+            dsh_search_cli.send_message(
+                cfg, "q", dsh_search_cli.SEARCH_TOOL, 300, 30.0, with_date=True
             )
 
         self.assertEqual(captured["url"], "https://gw/v1/messages")
         self.assertEqual(captured["headers"]["x-api-key"], "sk-test-sentinel")
         self.assertEqual(captured["headers"]["anthropic-version"], "2023-06-01")
-        self.assertEqual(captured["body"]["tools"], [newsearch_cli.SEARCH_TOOL])
+        self.assertEqual(captured["body"]["tools"], [dsh_search_cli.SEARCH_TOOL])
         self.assertEqual(captured["body"]["max_tokens"], 300)
         content = captured["body"]["messages"][0]["content"]
         self.assertEqual(captured["body"]["messages"][0]["role"], "user")
@@ -132,9 +132,9 @@ class RequestParseTest(unittest.TestCase):
                 },
             ],
         }
-        r = newsearch_cli.parse_response(resp)
+        r = dsh_search_cli.parse_response(resp)
         self.assertEqual(r.answer, "答案")
-        self.assertEqual(r.citations, [newsearch_cli.Citation("T", "U")])
+        self.assertEqual(r.citations, [dsh_search_cli.Citation("T", "U")])
         self.assertEqual(r.model, "m")
         self.assertEqual(r.usage, {"input_tokens": 1})
 
@@ -153,8 +153,8 @@ class RequestParseTest(unittest.TestCase):
             ]
         }
         self.assertEqual(
-            newsearch_cli.parse_response(resp).citations,
-            [newsearch_cli.Citation("T", "U"), newsearch_cli.Citation("T2", "U2")],
+            dsh_search_cli.parse_response(resp).citations,
+            [dsh_search_cli.Citation("T", "U"), dsh_search_cli.Citation("T2", "U2")],
         )
 
     def test_send_message_prompts_current_date_for_search(self):
@@ -164,11 +164,11 @@ class RequestParseTest(unittest.TestCase):
             captured["body"] = body
             return {"content": []}
 
-        cfg = newsearch_cli.Config("https://gw/", "sk", "m")
+        cfg = dsh_search_cli.Config("https://gw/", "sk", "m")
         today = datetime.date.today().isoformat()
-        with mock.patch.object(newsearch_cli, "_http_post", fake):
-            newsearch_cli.send_message(
-                cfg, "今天有什么新闻", newsearch_cli.SEARCH_TOOL, 100, 10.0, with_date=True
+        with mock.patch.object(dsh_search_cli, "_http_post", fake):
+            dsh_search_cli.send_message(
+                cfg, "今天有什么新闻", dsh_search_cli.SEARCH_TOOL, 100, 10.0, with_date=True
             )
         content = captured["body"]["messages"][0]["content"]
         self.assertIn(f"今天是 {today}", content)
@@ -181,10 +181,10 @@ class RequestParseTest(unittest.TestCase):
             captured["body"] = body
             return {"content": []}
 
-        cfg = newsearch_cli.Config("https://gw/", "sk", "m")
-        with mock.patch.object(newsearch_cli, "_http_post", fake):
-            newsearch_cli.send_message(
-                cfg, "q", newsearch_cli.SEARCH_TOOL, 100, 10.0, with_date=False
+        cfg = dsh_search_cli.Config("https://gw/", "sk", "m")
+        with mock.patch.object(dsh_search_cli, "_http_post", fake):
+            dsh_search_cli.send_message(
+                cfg, "q", dsh_search_cli.SEARCH_TOOL, 100, 10.0, with_date=False
             )
         self.assertEqual(captured["body"]["messages"][0]["content"], "q")
 
@@ -195,13 +195,13 @@ class RequestParseTest(unittest.TestCase):
             captured["body"] = body
             return {"content": []}
 
-        cfg = newsearch_cli.Config("https://gw/", "sk", "m")
-        with mock.patch.object(newsearch_cli, "_http_post", fake):
-            newsearch_cli.send_message(cfg, "https://a/", newsearch_cli.SEARCH_TOOL, 100, 10.0)
+        cfg = dsh_search_cli.Config("https://gw/", "sk", "m")
+        with mock.patch.object(dsh_search_cli, "_http_post", fake):
+            dsh_search_cli.send_message(cfg, "https://a/", dsh_search_cli.SEARCH_TOOL, 100, 10.0)
         self.assertEqual(captured["body"]["messages"][0]["content"], "https://a/")
 
     def test_parse_response_empty_answer(self):
-        r = newsearch_cli.parse_response({"content": [{"type": "thinking", "thinking": "x"}]})
+        r = dsh_search_cli.parse_response({"content": [{"type": "thinking", "thinking": "x"}]})
         self.assertEqual(r.answer, "")
 
     def test_parse_response_citation_missing_fields(self):
@@ -214,7 +214,7 @@ class RequestParseTest(unittest.TestCase):
                 }
             ]
         }
-        self.assertEqual(newsearch_cli.parse_response(resp).citations, [])
+        self.assertEqual(dsh_search_cli.parse_response(resp).citations, [])
 
     def test_http_post_non_2xx_raises_gateway_error(self):
         body = json.dumps({"error": {"message": "bad"}}).encode("utf-8")
@@ -222,8 +222,8 @@ class RequestParseTest(unittest.TestCase):
             "https://gw/v1/messages", 400, "Bad Request", {}, io.BytesIO(body)
         )
         with mock.patch("urllib.request.urlopen", side_effect=err):
-            with self.assertRaises(newsearch_cli.GatewayError) as cm:
-                newsearch_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
+            with self.assertRaises(dsh_search_cli.GatewayError) as cm:
+                dsh_search_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
         self.assertIn("bad", cm.exception.message)
         self.assertNotIn("sk-", cm.exception.message)
 
@@ -232,8 +232,8 @@ class RequestParseTest(unittest.TestCase):
             "https://gw/v1/messages", 502, "Bad Gateway", {}, io.BytesIO(b"")
         )
         with mock.patch("urllib.request.urlopen", side_effect=err):
-            with self.assertRaises(newsearch_cli.GatewayError) as cm:
-                newsearch_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
+            with self.assertRaises(dsh_search_cli.GatewayError) as cm:
+                dsh_search_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
         self.assertIn("502", cm.exception.message)
 
     def test_http_post_non_json_body_raises_gateway_error(self):
@@ -242,8 +242,8 @@ class RequestParseTest(unittest.TestCase):
         resp.__enter__ = lambda s: s
         resp.__exit__ = lambda s, *a: False
         with mock.patch("urllib.request.urlopen", return_value=resp):
-            with self.assertRaises(newsearch_cli.GatewayError):
-                newsearch_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
+            with self.assertRaises(dsh_search_cli.GatewayError):
+                dsh_search_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
 
     def test_http_post_non_dict_json_raises_gateway_error(self):
         resp = mock.MagicMock()
@@ -251,20 +251,20 @@ class RequestParseTest(unittest.TestCase):
         resp.__enter__ = lambda s: s
         resp.__exit__ = lambda s, *a: False
         with mock.patch("urllib.request.urlopen", return_value=resp):
-            with self.assertRaises(newsearch_cli.GatewayError):
-                newsearch_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
+            with self.assertRaises(dsh_search_cli.GatewayError):
+                dsh_search_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
 
     def test_http_post_url_error_raises_gateway_error(self):
         err = urllib.error.URLError("connection refused")
         with mock.patch("urllib.request.urlopen", side_effect=err):
-            with self.assertRaises(newsearch_cli.GatewayError) as cm:
-                newsearch_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
+            with self.assertRaises(dsh_search_cli.GatewayError) as cm:
+                dsh_search_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
         self.assertIn("connection refused", cm.exception.message)
 
     def test_http_post_timeout_raises_gateway_error(self):
         with mock.patch("urllib.request.urlopen", side_effect=TimeoutError("timed out")):
-            with self.assertRaises(newsearch_cli.GatewayError) as cm:
-                newsearch_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
+            with self.assertRaises(dsh_search_cli.GatewayError) as cm:
+                dsh_search_cli._http_post("https://gw/v1/messages", {}, {}, 30.0)
         self.assertIn("timed out", cm.exception.message)
 
     def test_parse_response_keeps_unknown_citation_type(self):
@@ -281,8 +281,8 @@ class RequestParseTest(unittest.TestCase):
             ]
         }
         self.assertEqual(
-            newsearch_cli.parse_response(resp).citations,
-            [newsearch_cli.Citation("F", "FU"), newsearch_cli.Citation("NT", "NU")],
+            dsh_search_cli.parse_response(resp).citations,
+            [dsh_search_cli.Citation("F", "FU"), dsh_search_cli.Citation("NT", "NU")],
         )
 
     def test_parse_response_skips_citation_without_title_and_url(self):
@@ -291,12 +291,12 @@ class RequestParseTest(unittest.TestCase):
                 {"type": "text", "text": "a", "citations": [{"type": "x"}]}
             ]
         }
-        self.assertEqual(newsearch_cli.parse_response(resp).citations, [])
+        self.assertEqual(dsh_search_cli.parse_response(resp).citations, [])
 
 
 class CliTest(unittest.TestCase):
     def setUp(self):
-        self._cfg = newsearch_cli.Config("https://gw/", "sk-test-sentinel", "deepseek-v4-flash")
+        self._cfg = dsh_search_cli.Config("https://gw/", "sk-test-sentinel", "deepseek-v4-flash")
         self._resp = {
             "model": "m",
             "usage": {},
@@ -304,15 +304,15 @@ class CliTest(unittest.TestCase):
         }
         # 本类验证 tools 模式的行为；缺省模式已是 api，这里显式固定
         self._settings_patch = mock.patch.object(
-            newsearch_cli, "load_runtime_settings",
-            return_value=newsearch_cli.RuntimeSettings("tools", None),
+            dsh_search_cli, "load_runtime_settings",
+            return_value=dsh_search_cli.RuntimeSettings("tools", None),
         )
         self._settings_patch.start()
         self.addCleanup(self._settings_patch.stop)
         # 不写真实 skill 目录的日志，保持测试隔离
         self._log_patch = mock.patch.object(
-            newsearch_cli, "load_log_settings",
-            return_value=newsearch_cli.LogSettings(False, ""),
+            dsh_search_cli, "load_log_settings",
+            return_value=dsh_search_cli.LogSettings(False, ""),
         )
         self._log_patch.start()
         self.addCleanup(self._log_patch.stop)
@@ -320,14 +320,14 @@ class CliTest(unittest.TestCase):
     def _run(self, argv):
         out, err = io.StringIO(), io.StringIO()
         with mock.patch("sys.stdout", out), mock.patch("sys.stderr", err):
-            code = newsearch_cli.main(argv)
+            code = dsh_search_cli.main(argv)
         return code, out.getvalue(), err.getvalue()
 
     def test_format_json_shape(self):
         out = json.loads(
-            newsearch_cli.format_json(
-                newsearch_cli.SearchResult(
-                    "a", [newsearch_cli.Citation("t", "u")], {"input_tokens": 1}, "m"
+            dsh_search_cli.format_json(
+                dsh_search_cli.SearchResult(
+                    "a", [dsh_search_cli.Citation("t", "u")], {"input_tokens": 1}, "m"
                 )
             )
         )
@@ -335,31 +335,31 @@ class CliTest(unittest.TestCase):
         self.assertEqual(out["citations"], [{"title": "t", "url": "u"}])
 
     def test_format_pretty_contains_answer_and_urls(self):
-        s = newsearch_cli.format_pretty(
-            newsearch_cli.SearchResult("答案", [newsearch_cli.Citation("标题", "https://u")], {}, "m")
+        s = dsh_search_cli.format_pretty(
+            dsh_search_cli.SearchResult("答案", [dsh_search_cli.Citation("标题", "https://u")], {}, "m")
         )
         self.assertIn("答案", s)
         self.assertIn("https://u", s)
 
     def test_main_missing_config_exit2(self):
         with mock.patch.object(
-            newsearch_cli, "load_config", side_effect=newsearch_cli.MissingConfigError("缺")
+            dsh_search_cli, "load_config", side_effect=dsh_search_cli.MissingConfigError("缺")
         ):
             code, out, err = self._run(["search", "q"])
         self.assertEqual(code, 2)
         self.assertNotIn("sk-", err)
 
     def test_main_http_error_exit3(self):
-        with mock.patch.object(newsearch_cli, "load_config", return_value=self._cfg), mock.patch.object(
-            newsearch_cli, "_http_post", side_effect=newsearch_cli.GatewayError("boom")
+        with mock.patch.object(dsh_search_cli, "load_config", return_value=self._cfg), mock.patch.object(
+            dsh_search_cli, "_http_post", side_effect=dsh_search_cli.GatewayError("boom")
         ):
             code, out, err = self._run(["search", "q"])
         self.assertEqual(code, 3)
 
     def test_main_empty_answer_exit3(self):
         resp = {"content": [{"type": "thinking", "thinking": "x"}]}
-        with mock.patch.object(newsearch_cli, "load_config", return_value=self._cfg), mock.patch.object(
-            newsearch_cli, "_http_post", return_value=resp
+        with mock.patch.object(dsh_search_cli, "load_config", return_value=self._cfg), mock.patch.object(
+            dsh_search_cli, "_http_post", return_value=resp
         ):
             code, out, err = self._run(["search", "q"])
         self.assertEqual(code, 3)
@@ -371,12 +371,12 @@ class CliTest(unittest.TestCase):
             captured["body"] = body
             return self._resp
 
-        with mock.patch.object(newsearch_cli, "load_config", return_value=self._cfg), mock.patch.object(
-            newsearch_cli, "_http_post", fake
+        with mock.patch.object(dsh_search_cli, "load_config", return_value=self._cfg), mock.patch.object(
+            dsh_search_cli, "_http_post", fake
         ):
             code, out, err = self._run(["search", "q"])
         self.assertEqual(code, 0)
-        self.assertEqual(captured["body"]["tools"], [newsearch_cli.SEARCH_TOOL])
+        self.assertEqual(captured["body"]["tools"], [dsh_search_cli.SEARCH_TOOL])
 
     def test_read_command_removed(self):
         with self.assertRaises(SystemExit):
@@ -384,8 +384,8 @@ class CliTest(unittest.TestCase):
 
     def test_empty_query_exit2(self):
         called = []
-        with mock.patch.object(newsearch_cli, "load_config", return_value=self._cfg), mock.patch.object(
-            newsearch_cli, "send_message", lambda *a: called.append(a)
+        with mock.patch.object(dsh_search_cli, "load_config", return_value=self._cfg), mock.patch.object(
+            dsh_search_cli, "send_message", lambda *a: called.append(a)
         ):
             code, out, err = self._run(["search", "   "])
         self.assertEqual(code, 2)
@@ -411,7 +411,7 @@ class CliTest(unittest.TestCase):
     def test_api_key_not_accepted_as_cli_argument(self):
         # --api-key 会暴露在进程列表中，必须移除
         with self.assertRaises(SystemExit) as cm:
-            newsearch_cli._build_parser().parse_args(["search", "q", "--api-key", "sk-x"])
+            dsh_search_cli._build_parser().parse_args(["search", "q", "--api-key", "sk-x"])
         self.assertEqual(cm.exception.code, 2)
 
     def test_send_message_lean_adds_brevity_hint(self):
@@ -421,10 +421,10 @@ class CliTest(unittest.TestCase):
             captured["body"] = body
             return {"content": []}
 
-        cfg = newsearch_cli.Config("https://gw/", "sk", "m")
-        with mock.patch.object(newsearch_cli, "_http_post", fake):
-            newsearch_cli.send_message(
-                cfg, "q", newsearch_cli.SEARCH_TOOL, 100, 10.0, lean=True
+        cfg = dsh_search_cli.Config("https://gw/", "sk", "m")
+        with mock.patch.object(dsh_search_cli, "_http_post", fake):
+            dsh_search_cli.send_message(
+                cfg, "q", dsh_search_cli.SEARCH_TOOL, 100, 10.0, lean=True
             )
         content = captured["body"]["messages"][0]["content"]
         self.assertIn("q", content)
@@ -436,10 +436,10 @@ class CliTest(unittest.TestCase):
             captured["body"] = body
             return {"content": []}
 
-        cfg = newsearch_cli.Config("https://gw/", "sk", "m")
-        with mock.patch.object(newsearch_cli, "_http_post", fake):
-            newsearch_cli.send_message(
-                cfg, "q", newsearch_cli.SEARCH_TOOL, 100, 10.0, lean=True
+        cfg = dsh_search_cli.Config("https://gw/", "sk", "m")
+        with mock.patch.object(dsh_search_cli, "_http_post", fake):
+            dsh_search_cli.send_message(
+                cfg, "q", dsh_search_cli.SEARCH_TOOL, 100, 10.0, lean=True
             )
         content = captured["body"]["messages"][0]["content"]
         self.assertIn("简洁", content)
@@ -452,8 +452,8 @@ class CliTest(unittest.TestCase):
             return self._resp
 
         with mock.patch.object(
-            newsearch_cli, "load_config", return_value=self._cfg
-        ), mock.patch.object(newsearch_cli, "_http_post", fake):
+            dsh_search_cli, "load_config", return_value=self._cfg
+        ), mock.patch.object(dsh_search_cli, "_http_post", fake):
             code, out, err = self._run(["search", "q", "--lean"])
         self.assertEqual(code, 0)
         self.assertLess(captured["body"]["max_tokens"], 4096)
@@ -469,8 +469,8 @@ class CliTest(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         with open(os.path.join(tmp, ".env"), "w", encoding="utf-8") as f:
             f.write("BASE_URL=https://gw/\nAPI_KEY=sk-from-env\n")
-        with mock.patch.object(newsearch_cli, "SEARCH_DIRS", [tmp]), mock.patch.object(
-            newsearch_cli, "_http_post", fake
+        with mock.patch.object(dsh_search_cli, "SEARCH_DIRS", [tmp]), mock.patch.object(
+            dsh_search_cli, "_http_post", fake
         ), mock.patch("sys.stdin", io.StringIO("sk-from-stdin\n")):
             code, out, err = self._run(["search", "q", "--api-key-stdin"])
         self.assertEqual(code, 0, err)
@@ -485,7 +485,7 @@ class CostTest(unittest.TestCase):
             "cache_read_input_tokens": 384,
             "output_tokens": 229,
         }
-        cost = newsearch_cli.compute_cost(usage)
+        cost = dsh_search_cli.compute_cost(usage)
         self.assertAlmostEqual(cost.input, 14740 * 2.0 / 1_000_000)
         self.assertAlmostEqual(cost.cache_read, 384 * 0.04 / 1_000_000)
         self.assertAlmostEqual(cost.output, 229 * 8.0 / 1_000_000)
@@ -494,30 +494,30 @@ class CostTest(unittest.TestCase):
         self.assertAlmostEqual(cost.total, 0.03132736, places=9)
 
     def test_compute_cost_cache_creation_priced_as_input(self):
-        cost = newsearch_cli.compute_cost({"cache_creation_input_tokens": 1_000_000})
+        cost = dsh_search_cli.compute_cost({"cache_creation_input_tokens": 1_000_000})
         self.assertAlmostEqual(cost.cache_creation, 2.0)
         self.assertAlmostEqual(cost.total, 2.0)
 
     def test_compute_cost_missing_fields_are_zero(self):
-        cost = newsearch_cli.compute_cost({})
+        cost = dsh_search_cli.compute_cost({})
         self.assertEqual(cost.total, 0.0)
 
     def test_format_json_includes_cost(self):
-        result = newsearch_cli.SearchResult(
+        result = dsh_search_cli.SearchResult(
             "a", [], {"input_tokens": 1_000_000, "output_tokens": 0}, "m"
         )
-        out = json.loads(newsearch_cli.format_json(result))
+        out = json.loads(dsh_search_cli.format_json(result))
         self.assertAlmostEqual(out["cost"]["total"], 2.0)
         self.assertIn("input", out["cost"])
 
     def test_format_pretty_includes_cost_line(self):
-        result = newsearch_cli.SearchResult(
+        result = dsh_search_cli.SearchResult(
             "答案",
             [],
             {"input_tokens": 14740, "cache_read_input_tokens": 384, "output_tokens": 229},
             "m",
         )
-        text = newsearch_cli.format_pretty(result)
+        text = dsh_search_cli.format_pretty(result)
         self.assertIn("用量", text)
         self.assertIn("0.0313", text)
         self.assertIn("14740", text)
@@ -532,10 +532,10 @@ class RuntimeConfTest(unittest.TestCase):
     """
 
     def setUp(self):
-        self._conf = newsearch_cli.default_runtime_conf_path()
+        self._conf = dsh_search_cli.default_runtime_conf_path()
 
     def _parse(self):
-        return newsearch_cli.parse_runtime_conf(self._conf)
+        return dsh_search_cli.parse_runtime_conf(self._conf)
 
     def test_runtime_conf_exists(self):
         self.assertTrue(os.path.isfile(self._conf), "缺少 runtime.conf")
@@ -549,16 +549,16 @@ class RuntimeConfTest(unittest.TestCase):
         parts = self._parse()["command"].split()
         self.assertEqual(len(parts), 2, "Command 应正好是「解释器 脚本」两段")
         self.assertRegex(parts[0], r"python(\.exe)?$", f"第一段不像解释器：{parts[0]}")
-        self.assertTrue(parts[1].endswith("newsearch_cli.py"), f"第二段不是 CLI 脚本：{parts[1]}")
+        self.assertTrue(parts[1].endswith("dsh_search_cli.py"), f"第二段不是 CLI 脚本：{parts[1]}")
 
     def test_installer_generated_command_resolves(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
         conf = os.path.join(tmp, "runtime.conf")
-        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "newsearch_cli.py")
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dsh_search_cli.py")
         with open(conf, "w", encoding="utf-8") as fh:
             fh.write(f"Runtime: python\nCommand: {sys.executable} {script}\nMode: api\n")
-        parts = newsearch_cli.parse_runtime_conf(conf)["command"].split()
+        parts = dsh_search_cli.parse_runtime_conf(conf)["command"].split()
         self.assertEqual(len(parts), 2, "Command 应含解释器与脚本路径")
         self.assertTrue(os.path.isfile(parts[0]), f"解释器不存在：{parts[0]}")
         self.assertTrue(os.path.isfile(parts[1]), f"脚本不存在：{parts[1]}")
@@ -577,46 +577,46 @@ class LogTest(unittest.TestCase):
             f.write(body)
 
     def test_defaults_when_conf_absent(self):
-        settings = newsearch_cli.load_log_settings(os.path.join(self._tmp, "nope.conf"))
+        settings = dsh_search_cli.load_log_settings(os.path.join(self._tmp, "nope.conf"))
         self.assertTrue(settings.enabled)
         self.assertEqual(settings.dir, os.path.join(self._tmp, "logs"))
 
     def test_defaults_when_conf_has_no_log_keys(self):
         self._write_conf("Runtime: python\nCommand: x y\n")
-        settings = newsearch_cli.load_log_settings(self._conf)
+        settings = dsh_search_cli.load_log_settings(self._conf)
         self.assertTrue(settings.enabled)
         self.assertEqual(settings.dir, os.path.join(self._tmp, "logs"))
 
     def test_can_disable(self):
         self._write_conf("Log: false\n")
-        self.assertFalse(newsearch_cli.load_log_settings(self._conf).enabled)
+        self.assertFalse(dsh_search_cli.load_log_settings(self._conf).enabled)
 
         self._write_conf("Log: 0\n")
-        self.assertFalse(newsearch_cli.load_log_settings(self._conf).enabled)
+        self.assertFalse(dsh_search_cli.load_log_settings(self._conf).enabled)
 
         self._write_conf("Log: no\n")
-        self.assertFalse(newsearch_cli.load_log_settings(self._conf).enabled)
+        self.assertFalse(dsh_search_cli.load_log_settings(self._conf).enabled)
 
     def test_enabled_values(self):
         for raw in ("true", "1", "yes", "on"):
             self._write_conf(f"Log: {raw}\n")
             self.assertTrue(
-                newsearch_cli.load_log_settings(self._conf).enabled, msg=raw
+                dsh_search_cli.load_log_settings(self._conf).enabled, msg=raw
             )
 
     def test_custom_log_dir(self):
         custom = os.path.join(self._tmp, "mylogs")
         self._write_conf(f"LogDir: {custom}\n")
-        self.assertEqual(newsearch_cli.load_log_settings(self._conf).dir, custom)
+        self.assertEqual(dsh_search_cli.load_log_settings(self._conf).dir, custom)
 
     def test_relative_log_dir_resolves_against_skill_dir(self):
         self._write_conf("LogDir: logs\n")
-        settings = newsearch_cli.load_log_settings(self._conf)
+        settings = dsh_search_cli.load_log_settings(self._conf)
         self.assertEqual(settings.dir, os.path.join(self._tmp, "logs"))
 
     def test_write_creates_dir_and_dated_file(self):
         log_dir = os.path.join(self._tmp, "logs")
-        newsearch_cli.write_log(log_dir, "search ok")
+        dsh_search_cli.write_log(log_dir, "search ok")
         today = datetime.date.today().strftime("%Y-%m-%d")
         path = os.path.join(log_dir, f"{today}.log")
         self.assertTrue(os.path.isfile(path))
@@ -625,8 +625,8 @@ class LogTest(unittest.TestCase):
 
     def test_write_appends(self):
         log_dir = os.path.join(self._tmp, "logs")
-        newsearch_cli.write_log(log_dir, "first")
-        newsearch_cli.write_log(log_dir, "second")
+        dsh_search_cli.write_log(log_dir, "first")
+        dsh_search_cli.write_log(log_dir, "second")
         today = datetime.date.today().strftime("%Y-%m-%d")
         with open(os.path.join(log_dir, f"{today}.log"), encoding="utf-8") as f:
             body = f.read()
@@ -639,18 +639,18 @@ class LogTest(unittest.TestCase):
         blocker = os.path.join(self._tmp, "blocker")
         with open(blocker, "w", encoding="utf-8") as f:
             f.write("x")
-        newsearch_cli.write_log(os.path.join(blocker, "logs"), "msg")
+        dsh_search_cli.write_log(os.path.join(blocker, "logs"), "msg")
 
     def test_never_writes_api_key(self):
         log_dir = os.path.join(self._tmp, "logs")
-        newsearch_cli.write_log(log_dir, "done", api_key="sk-secret-123")
+        dsh_search_cli.write_log(log_dir, "done", api_key="sk-secret-123")
         today = datetime.date.today().strftime("%Y-%m-%d")
         with open(os.path.join(log_dir, f"{today}.log"), encoding="utf-8") as f:
             self.assertNotIn("sk-secret-123", f.read())
 
     def test_redact_strips_key_from_text(self):
         text = "Authorization: Bearer sk-abcdef123456 failed"
-        out = newsearch_cli.redact(text, "sk-abcdef123456")
+        out = dsh_search_cli.redact(text, "sk-abcdef123456")
         self.assertNotIn("sk-abcdef123456", out)
         self.assertIn("***", out)
 
@@ -685,14 +685,14 @@ class ConsoleEncodingTest(unittest.TestCase):
 
         stream = self._gbk_stdout()
         with mock.patch("sys.stdout", stream):
-            newsearch_cli._safe_print("涨跌 📉 中文字")
+            dsh_search_cli._safe_print("涨跌 📉 中文字")
             stream.flush()
         self.assertIn("中文字", self._decoded())
 
     def test_safe_print_keeps_plain_text(self):
         out = io.StringIO()
         with mock.patch("sys.stdout", out):
-            newsearch_cli._safe_print("普通中文，无 emoji")
+            dsh_search_cli._safe_print("普通中文，无 emoji")
         self.assertEqual(out.getvalue(), "普通中文，无 emoji\n")
 
     def test_reconfigure_stdout_falls_back_when_impossible(self):
@@ -710,32 +710,32 @@ class ConsoleEncodingTest(unittest.TestCase):
                 pass
 
         dumb = Dumb()
-        newsearch_cli._reconfigure_stdout(dumb)
+        dsh_search_cli._reconfigure_stdout(dumb)
         dumb.write("ok")
 
     def test_main_survives_gbk_stdout(self):
         """整条 main 路径在 GBK 控制台下不崩溃。"""
         stream = self._gbk_stdout()
-        result = newsearch_cli.SearchResult(
+        result = dsh_search_cli.SearchResult(
             "答案有 emoji 📉 和中文",
             [],
             {"input_tokens": 10, "output_tokens": 5},
             "m",
         )
         with mock.patch("sys.stdout", stream), mock.patch.object(
-            newsearch_cli, "send_message", return_value={}
+            dsh_search_cli, "send_message", return_value={}
         ), mock.patch.object(
-            newsearch_cli, "parse_response", return_value=result
+            dsh_search_cli, "parse_response", return_value=result
         ), mock.patch.object(
-            newsearch_cli, "load_config", return_value=newsearch_cli.Config("http://x", "k", "m")
+            dsh_search_cli, "load_config", return_value=dsh_search_cli.Config("http://x", "k", "m")
         ), mock.patch.object(
-            newsearch_cli, "load_log_settings",
-            return_value=newsearch_cli.LogSettings(False, ""),
+            dsh_search_cli, "load_log_settings",
+            return_value=dsh_search_cli.LogSettings(False, ""),
         ), mock.patch.object(
-            newsearch_cli, "load_runtime_settings",
-            return_value=newsearch_cli.RuntimeSettings("tools", None),
+            dsh_search_cli, "load_runtime_settings",
+            return_value=dsh_search_cli.RuntimeSettings("tools", None),
         ), mock.patch("sys.stdin", io.StringIO()):
-            code = newsearch_cli.main(["search", "测试"])
+            code = dsh_search_cli.main(["search", "测试"])
         self.assertEqual(code, 0)
         stream.flush()
         self.assertIn("答案有", self._decoded())
@@ -751,7 +751,7 @@ class PipedEncodingTest(unittest.TestCase):
     """
 
     def test_help_is_utf8_when_piped(self):
-        cli = os.path.join(os.path.dirname(os.path.abspath(__file__)), "newsearch_cli.py")
+        cli = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dsh_search_cli.py")
         proc = subprocess.run([sys.executable, cli, "--help"], capture_output=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         # 严格解码：GBK 字节会在这里抛 UnicodeDecodeError
@@ -764,39 +764,39 @@ class QueryLogTest(unittest.TestCase):
     """日志需记录查询正文：截断 200 字、换行转义、同一条日志内。"""
 
     def test_short_query_kept_verbatim(self):
-        self.assertEqual(newsearch_cli.format_query_for_log("今天A股行情"), "今天A股行情")
+        self.assertEqual(dsh_search_cli.format_query_for_log("今天A股行情"), "今天A股行情")
 
     def test_truncates_at_200_chars(self):
         long_text = "字" * 300
-        out = newsearch_cli.format_query_for_log(long_text)
+        out = dsh_search_cli.format_query_for_log(long_text)
         self.assertLessEqual(len(out), 203)
         self.assertTrue(out.endswith("..."))
         self.assertEqual(out[:200], "字" * 200)
 
     def test_exactly_200_not_truncated(self):
         text = "字" * 200
-        self.assertEqual(newsearch_cli.format_query_for_log(text), text)
+        self.assertEqual(dsh_search_cli.format_query_for_log(text), text)
 
     def test_newlines_escaped(self):
-        out = newsearch_cli.format_query_for_log("第一行\n第二行\r\n第三行")
+        out = dsh_search_cli.format_query_for_log("第一行\n第二行\r\n第三行")
         self.assertNotIn("\n", out)
         self.assertNotIn("\r", out)
         self.assertIn("\\n", out)
 
     def test_whitespace_collapsed(self):
-        self.assertEqual(newsearch_cli.format_query_for_log("  a   b  "), "a b")
+        self.assertEqual(dsh_search_cli.format_query_for_log("  a   b  "), "a b")
 
     def test_empty_query(self):
-        self.assertEqual(newsearch_cli.format_query_for_log(""), "")
+        self.assertEqual(dsh_search_cli.format_query_for_log(""), "")
 
     def test_url_query_logged(self):
         url = "https://example.com/a?b=1"
-        self.assertEqual(newsearch_cli.format_query_for_log(url), url)
+        self.assertEqual(dsh_search_cli.format_query_for_log(url), url)
 
     def test_success_log_contains_query(self):
         log_dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, log_dir, True)
-        newsearch_cli.write_log(log_dir, "search 成功 查询=今天A股行情")
+        dsh_search_cli.write_log(log_dir, "search 成功 查询=今天A股行情")
         today = datetime.date.today().strftime("%Y-%m-%d")
         with open(os.path.join(log_dir, f"{today}.log"), encoding="utf-8") as f:
             self.assertIn("今天A股行情", f.read())
@@ -815,57 +815,57 @@ class LogQuerySwitchTest(unittest.TestCase):
             f.write(body)
 
     def test_default_enabled(self):
-        settings = newsearch_cli.load_log_settings(self._conf)
+        settings = dsh_search_cli.load_log_settings(self._conf)
         self.assertTrue(settings.query)
 
     def test_can_disable(self):
         self._write_conf("LogQuery: false\n")
-        self.assertFalse(newsearch_cli.load_log_settings(self._conf).query)
+        self.assertFalse(dsh_search_cli.load_log_settings(self._conf).query)
 
     def test_false_values(self):
         for raw in ("false", "0", "no", "off"):
             self._write_conf(f"LogQuery: {raw}\n")
             self.assertFalse(
-                newsearch_cli.load_log_settings(self._conf).query, msg=raw
+                dsh_search_cli.load_log_settings(self._conf).query, msg=raw
             )
 
     def test_true_values(self):
         for raw in ("true", "1", "yes", "on"):
             self._write_conf(f"LogQuery: {raw}\n")
             self.assertTrue(
-                newsearch_cli.load_log_settings(self._conf).query, msg=raw
+                dsh_search_cli.load_log_settings(self._conf).query, msg=raw
             )
 
     def test_query_independent_of_log_switch(self):
         # Log 关闭但 LogQuery 开启时，query 仍为 True（两开关互不影响）
         self._write_conf("Log: false\nLogQuery: true\n")
-        settings = newsearch_cli.load_log_settings(self._conf)
+        settings = dsh_search_cli.load_log_settings(self._conf)
         self.assertFalse(settings.enabled)
         self.assertTrue(settings.query)
 
     def test_disabled_omits_query_text_from_success_log(self):
         log_dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, log_dir, True)
-        result = newsearch_cli.SearchResult(
+        result = dsh_search_cli.SearchResult(
             "答案", [], {"input_tokens": 1, "output_tokens": 1}, "m"
         )
         with mock.patch.object(
-            newsearch_cli, "send_message", return_value={}
+            dsh_search_cli, "send_message", return_value={}
         ), mock.patch.object(
-            newsearch_cli, "parse_response", return_value=result
+            dsh_search_cli, "parse_response", return_value=result
         ), mock.patch.object(
-            newsearch_cli, "load_config",
-            return_value=newsearch_cli.Config("http://x", "k", "m"),
+            dsh_search_cli, "load_config",
+            return_value=dsh_search_cli.Config("http://x", "k", "m"),
         ), mock.patch.object(
-            newsearch_cli, "load_log_settings",
-            return_value=newsearch_cli.LogSettings(True, log_dir, query=False),
+            dsh_search_cli, "load_log_settings",
+            return_value=dsh_search_cli.LogSettings(True, log_dir, query=False),
         ), mock.patch.object(
-            newsearch_cli, "load_runtime_settings",
-            return_value=newsearch_cli.RuntimeSettings("tools", None),
+            dsh_search_cli, "load_runtime_settings",
+            return_value=dsh_search_cli.RuntimeSettings("tools", None),
         ), mock.patch("sys.stdout", io.StringIO()), mock.patch(
             "sys.stdin", io.StringIO()
         ):
-            code = newsearch_cli.main(["search", "机密查询内容"])
+            code = dsh_search_cli.main(["search", "机密查询内容"])
         self.assertEqual(code, 0)
         today = datetime.date.today().strftime("%Y-%m-%d")
         with open(os.path.join(log_dir, f"{today}.log"), encoding="utf-8") as f:
@@ -887,29 +887,29 @@ class RuntimeModeTest(unittest.TestCase):
             f.write(body)
 
     def test_default_mode_is_api(self):
-        self.assertEqual(newsearch_cli.load_runtime_settings(self._conf).mode, "api")
+        self.assertEqual(dsh_search_cli.load_runtime_settings(self._conf).mode, "api")
 
     def test_mode_tools(self):
         self._write("Mode: tools\n")
-        self.assertEqual(newsearch_cli.load_runtime_settings(self._conf).mode, "tools")
+        self.assertEqual(dsh_search_cli.load_runtime_settings(self._conf).mode, "tools")
 
     def test_mode_case_and_space_insensitive(self):
         self._write("Mode:   API  \n")
-        self.assertEqual(newsearch_cli.load_runtime_settings(self._conf).mode, "api")
+        self.assertEqual(dsh_search_cli.load_runtime_settings(self._conf).mode, "api")
 
     def test_invalid_mode_raises(self):
         self._write("Mode: banana\n")
-        with self.assertRaises(newsearch_cli.MissingConfigError):
-            newsearch_cli.load_runtime_settings(self._conf)
+        with self.assertRaises(dsh_search_cli.MissingConfigError):
+            dsh_search_cli.load_runtime_settings(self._conf)
 
     def test_search_api_base_url(self):
         self._write("SearchApiBaseURL: https://gw/v1/tools\n")
-        settings = newsearch_cli.load_runtime_settings(self._conf)
+        settings = dsh_search_cli.load_runtime_settings(self._conf)
         self.assertEqual(settings.search_api_base_url, "https://gw/v1/tools")
 
     def test_search_api_base_url_absent(self):
         self.assertIsNone(
-            newsearch_cli.load_runtime_settings(self._conf).search_api_base_url
+            dsh_search_cli.load_runtime_settings(self._conf).search_api_base_url
         )
 
 
@@ -918,34 +918,34 @@ class DeriveBaseTest(unittest.TestCase):
 
     def test_plain_origin(self):
         self.assertEqual(
-            newsearch_cli.derive_search_api_base("https://gw.example.com/"),
+            dsh_search_cli.derive_search_api_base("https://gw.example.com/"),
             "https://gw.example.com/v1/tools",
         )
 
     def test_keeps_port(self):
         self.assertEqual(
-            newsearch_cli.derive_search_api_base("http://127.0.0.1:8080/v1"),
+            dsh_search_cli.derive_search_api_base("http://127.0.0.1:8080/v1"),
             "http://127.0.0.1:8080/v1/tools",
         )
 
     def test_drops_path(self):
         self.assertEqual(
-            newsearch_cli.derive_search_api_base("https://gw.example.com/anthropic"),
+            dsh_search_cli.derive_search_api_base("https://gw.example.com/anthropic"),
             "https://gw.example.com/v1/tools",
         )
 
     def test_empty_returns_empty(self):
-        self.assertEqual(newsearch_cli.derive_search_api_base(""), "")
+        self.assertEqual(dsh_search_cli.derive_search_api_base(""), "")
 
 
 class ApiCredentialTest(unittest.TestCase):
     """api 模式的凭据解析：SEARCH_API_KEY 优先，回落 API_KEY。"""
 
     def _settings(self, base=None):
-        return newsearch_cli.RuntimeSettings("api", base)
+        return dsh_search_cli.RuntimeSettings("api", base)
 
     def test_search_key_preferred(self):
-        base, key = newsearch_cli.resolve_api_credentials(
+        base, key = dsh_search_cli.resolve_api_credentials(
             self._settings("https://gw/v1/tools"),
             {"SEARCH_API_KEY": "sk-search", "API_KEY": "sk-other"},
         )
@@ -953,24 +953,24 @@ class ApiCredentialTest(unittest.TestCase):
         self.assertEqual(key, "sk-search")
 
     def test_falls_back_to_api_key(self):
-        _, key = newsearch_cli.resolve_api_credentials(
+        _, key = dsh_search_cli.resolve_api_credentials(
             self._settings("https://gw/v1/tools"), {"API_KEY": "sk-other"}
         )
         self.assertEqual(key, "sk-other")
 
     def test_derives_base_from_base_url(self):
-        base, _ = newsearch_cli.resolve_api_credentials(
+        base, _ = dsh_search_cli.resolve_api_credentials(
             self._settings(None), {"API_KEY": "k", "BASE_URL": "https://gw.example.com/"}
         )
         self.assertEqual(base, "https://gw.example.com/v1/tools")
 
     def test_missing_base_falls_back_to_official(self):
-        base, _ = newsearch_cli.resolve_api_credentials(self._settings(None), {"API_KEY": "k"})
-        self.assertEqual(base, newsearch_cli.DEFAULT_SEARCH_API_BASE)
+        base, _ = dsh_search_cli.resolve_api_credentials(self._settings(None), {"API_KEY": "k"})
+        self.assertEqual(base, dsh_search_cli.DEFAULT_SEARCH_API_BASE)
 
     def test_missing_key_raises(self):
-        with self.assertRaises(newsearch_cli.MissingConfigError):
-            newsearch_cli.resolve_api_credentials(self._settings("https://gw/v1/tools"), {})
+        with self.assertRaises(dsh_search_cli.MissingConfigError):
+            dsh_search_cli.resolve_api_credentials(self._settings("https://gw/v1/tools"), {})
 
 
 class ApiSearchTest(unittest.TestCase):
@@ -983,8 +983,8 @@ class ApiSearchTest(unittest.TestCase):
             captured.update(url=url, headers=headers, body=body, timeout=timeout)
             return {"results": []}
 
-        with mock.patch.object(newsearch_cli, "_http_post", fake):
-            newsearch_cli.search_api("https://gw/v1/tools", "sk", "hello", 5, 9.0)
+        with mock.patch.object(dsh_search_cli, "_http_post", fake):
+            dsh_search_cli.search_api("https://gw/v1/tools", "sk", "hello", 5, 9.0)
 
         self.assertEqual(captured["url"], "https://gw/v1/tools/search")
         self.assertEqual(captured["headers"]["Authorization"], "Bearer sk")
@@ -1000,12 +1000,12 @@ class ApiSearchTest(unittest.TestCase):
             captured["url"] = url
             return {"results": []}
 
-        with mock.patch.object(newsearch_cli, "_http_post", fake):
-            newsearch_cli.search_api("https://gw/v1/tools/", "sk", "q", 1, 5.0)
+        with mock.patch.object(dsh_search_cli, "_http_post", fake):
+            dsh_search_cli.search_api("https://gw/v1/tools/", "sk", "q", 1, 5.0)
         self.assertEqual(captured["url"], "https://gw/v1/tools/search")
 
     def test_parse_maps_fields(self):
-        hits = newsearch_cli.parse_search_api(
+        hits = dsh_search_cli.parse_search_api(
             {
                 "results": [
                     {
@@ -1028,23 +1028,23 @@ class ApiSearchTest(unittest.TestCase):
         self.assertEqual(hits[0].site_name, "Site")
 
     def test_parse_missing_optional_fields(self):
-        hits = newsearch_cli.parse_search_api({"results": [{"title": "T"}]})
+        hits = dsh_search_cli.parse_search_api({"results": [{"title": "T"}]})
         self.assertEqual(hits[0].url, "")
         self.assertIsNone(hits[0].date)
 
     def test_parse_empty(self):
-        self.assertEqual(newsearch_cli.parse_search_api({"results": []}), [])
+        self.assertEqual(dsh_search_cli.parse_search_api({"results": []}), [])
 
     def test_parse_bad_shape(self):
-        with self.assertRaises(newsearch_cli.GatewayError):
-            newsearch_cli.parse_search_api({"results": "nope"})
+        with self.assertRaises(dsh_search_cli.GatewayError):
+            dsh_search_cli.parse_search_api({"results": "nope"})
 
     def test_parse_missing_results_key(self):
-        with self.assertRaises(newsearch_cli.GatewayError):
-            newsearch_cli.parse_search_api({})
+        with self.assertRaises(dsh_search_cli.GatewayError):
+            dsh_search_cli.parse_search_api({})
 
     def test_parse_skips_non_dict_items(self):
-        hits = newsearch_cli.parse_search_api({"results": ["x", {"title": "T"}]})
+        hits = dsh_search_cli.parse_search_api({"results": ["x", {"title": "T"}]})
         self.assertEqual(len(hits), 1)
 
 
@@ -1053,12 +1053,12 @@ class ApiFormatTest(unittest.TestCase):
 
     def _hits(self):
         return [
-            newsearch_cli.SearchHit("标题一", "https://a", "短摘", "长摘要", "2026-10-17", "站点"),
-            newsearch_cli.SearchHit("标题二", "https://b", "短摘2", "长摘要2", None, None),
+            dsh_search_cli.SearchHit("标题一", "https://a", "短摘", "长摘要", "2026-10-17", "站点"),
+            dsh_search_cli.SearchHit("标题二", "https://b", "短摘2", "长摘要2", None, None),
         ]
 
     def test_json_shape(self):
-        out = json.loads(newsearch_cli.format_api_json("我的问题", self._hits()))
+        out = json.loads(dsh_search_cli.format_api_json("我的问题", self._hits()))
         self.assertEqual(out["mode"], "api")
         self.assertEqual(out["query"], "我的问题")
         self.assertEqual(len(out["results"]), 2)
@@ -1068,14 +1068,14 @@ class ApiFormatTest(unittest.TestCase):
         self.assertEqual(out["results"][0]["site_name"], "站点")
 
     def test_pretty_lists_results(self):
-        text = newsearch_cli.format_api_pretty("我的问题", self._hits())
+        text = dsh_search_cli.format_api_pretty("我的问题", self._hits())
         self.assertIn("我的问题", text)
         self.assertIn("标题一", text)
         self.assertIn("https://a", text)
         self.assertIn("2", text)
 
     def test_pretty_empty(self):
-        text = newsearch_cli.format_api_pretty("我的问题", [])
+        text = dsh_search_cli.format_api_pretty("我的问题", [])
         self.assertIn("我的问题", text)
         self.assertIn("0", text)
 
@@ -1090,11 +1090,11 @@ class ApiCliTest(unittest.TestCase):
             f.write("Mode: api\nSearchApiBaseURL: https://gw/v1/tools\n")
         with open(os.path.join(self._tmp, ".env"), "w", encoding="utf-8") as f:
             f.write("API_KEY=sk-test\n")
-        self._patch = mock.patch.object(newsearch_cli, "SEARCH_DIRS", [self._tmp])
+        self._patch = mock.patch.object(dsh_search_cli, "SEARCH_DIRS", [self._tmp])
         self._patch.start()
         self.addCleanup(self._patch.stop)
         self._conf_patch = mock.patch.object(
-            newsearch_cli, "default_runtime_conf_path",
+            dsh_search_cli, "default_runtime_conf_path",
             return_value=os.path.join(self._tmp, "runtime.conf"),
         )
         self._conf_patch.start()
@@ -1105,12 +1105,12 @@ class ApiCliTest(unittest.TestCase):
     def _run(self, argv):
         out, err = io.StringIO(), io.StringIO()
         with mock.patch("sys.stdout", out), mock.patch("sys.stderr", err):
-            code = newsearch_cli.main(argv)
+            code = dsh_search_cli.main(argv)
         return code, out.getvalue(), err.getvalue()
 
     def test_outputs_results(self):
-        hits = [newsearch_cli.SearchHit("T", "https://x", "S", "M", "2026-10-17", "N")]
-        with mock.patch.object(newsearch_cli, "search_api", return_value=hits):
+        hits = [dsh_search_cli.SearchHit("T", "https://x", "S", "M", "2026-10-17", "N")]
+        with mock.patch.object(dsh_search_cli, "search_api", return_value=hits):
             code, out, err = self._run(["search", "问题"])
         self.assertEqual(code, 0, err)
         data = json.loads(out)
@@ -1118,8 +1118,8 @@ class ApiCliTest(unittest.TestCase):
         self.assertEqual(data["results"][0]["url"], "https://x")
 
     def test_pretty_flag(self):
-        hits = [newsearch_cli.SearchHit("T", "https://x", "S", "M", None, None)]
-        with mock.patch.object(newsearch_cli, "search_api", return_value=hits):
+        hits = [dsh_search_cli.SearchHit("T", "https://x", "S", "M", None, None)]
+        with mock.patch.object(dsh_search_cli, "search_api", return_value=hits):
             code, out, err = self._run(["search", "问题", "--pretty"])
         self.assertEqual(code, 0, err)
         self.assertIn("T", out)
@@ -1151,7 +1151,7 @@ class ApiCliTest(unittest.TestCase):
             captured["count"] = count
             return []
 
-        with mock.patch.object(newsearch_cli, "search_api", fake):
+        with mock.patch.object(dsh_search_cli, "search_api", fake):
             code, _, err = self._run(["search", "问题", "--count", "3"])
         self.assertEqual(code, 0, err)
         self.assertEqual(captured["count"], 3)
@@ -1162,7 +1162,7 @@ class ApiCliTest(unittest.TestCase):
 
     def test_gateway_error_exit3(self):
         with mock.patch.object(
-            newsearch_cli, "search_api", side_effect=newsearch_cli.GatewayError("boom")
+            dsh_search_cli, "search_api", side_effect=dsh_search_cli.GatewayError("boom")
         ):
             code, out, err = self._run(["search", "问题"])
         self.assertEqual(code, 3)

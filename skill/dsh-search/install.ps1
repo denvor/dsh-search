@@ -1,9 +1,9 @@
 ﻿<#
 .SYNOPSIS
-    newsearch skill 安装脚本（Windows / PowerShell）
+    dsh-search skill 安装脚本（Windows / PowerShell）
 
 .DESCRIPTION
-    把 newsearch skill 安装到用户级 skill 目录，并根据选择配置 Python 运行时：
+    把 dsh-search skill 安装到用户级 skill 目录，并根据选择配置 Python 运行时：
       - venv  ：在技能目录下创建 .venv（默认）
       - system：使用系统 Python
       - 路径  ：使用你指定的 Python 解释器
@@ -12,7 +12,7 @@
     运行时来源：venv | system | <Python 解释器绝对路径>。默认 venv。
 
 .PARAMETER Dest
-    安装目标目录。默认 $env:USERPROFILE\.dsh\skills\newsearch
+    安装目标目录。默认 $env:USERPROFILE\.dsh\skills\dsh-search
 
 .PARAMETER Force
     目标目录已存在时直接覆盖（默认会先备份再覆盖）。
@@ -36,7 +36,7 @@
     使用指定的 Python 解释器
 
 .EXAMPLE
-    .\install.ps1 -Dest "D:\mytools\newsearch" -Force
+    .\install.ps1 -Dest "D:\mytools\dsh-search" -Force
     装到自定义目录并覆盖已有安装
 #>
 [CmdletBinding()]
@@ -70,12 +70,12 @@ if (-not (Test-Path (Join-Path $ScriptDir "SKILL.md"))) {
     Fail "找不到 SKILL.md，install.ps1 必须放在 skill 根目录（与 SKILL.md 同级）"
 }
 
-Write-Host "newsearch 安装程序" -ForegroundColor White
+Write-Host "dsh-search 安装程序" -ForegroundColor White
 Write-Host "源目录: $ScriptDir"
 
 # ---------- 解析目标目录 ----------
 if (-not $Dest) {
-    $Dest = Join-Path $env:USERPROFILE ".dsh\skills\newsearch"
+    $Dest = Join-Path $env:USERPROFILE ".dsh\skills\dsh-search"
 }
 Write-Host "目标目录: $Dest"
 
@@ -151,7 +151,7 @@ if ($useVenv) {
 } else {
     $majorMinor = [version]($ver.Trim())
     if ($majorMinor -lt [version]"3.10") {
-        Fail "newsearch 需要 Python 3.10 及以上，当前为 $($ver.Trim())"
+        Fail "dsh-search 需要 Python 3.10 及以上，当前为 $($ver.Trim())"
     }
 }
 
@@ -185,7 +185,7 @@ if (Test-Path $Dest) {
 $preservedEnv = $null
 $existingEnv = Join-Path $Dest ".env"
 if (Test-Path $existingEnv) {
-    $preservedEnv = Join-Path $env:TEMP "newsearch-preserve-env-$([guid]::NewGuid().ToString('N')).tmp"
+    $preservedEnv = Join-Path $env:TEMP "dsh-search-preserve-env-$([guid]::NewGuid().ToString('N')).tmp"
     Copy-Item $existingEnv $preservedEnv -Force
 }
 
@@ -240,7 +240,7 @@ if (Test-Path $envDst) {
     Write-Ok "已从源目录复制 .env"
 } else {
     @"
-# newsearch 网关凭据
+# dsh-search 网关凭据
 # 从 newapi 获取，必填（tools 模式用；api 模式仅用 SEARCH_API_KEY 时可不填 BASE_URL）
 BASE_URL=
 API_KEY=
@@ -253,7 +253,7 @@ API_KEY=
 }
 
 # ---------- 创建 venv ----------
-$cliPath = Join-Path $scriptsDst "newsearch_cli.py"
+$cliPath = Join-Path $scriptsDst "dsh_search_cli.py"
 
 if ($useVenv) {
     Write-Step "创建虚拟环境"
@@ -308,9 +308,9 @@ if (-not $SkipVerify) {
         Write-Warn2 "无法执行 --version：$_"
     }
 
-    $testFile = Join-Path $scriptsDst "test_newsearch_cli.py"
+    $testFile = Join-Path $scriptsDst "test_dsh_search_cli.py"
     if (Test-Path $testFile) {
-        $out = & $pyExe -m unittest discover -s $scriptsDst -p "test_newsearch_cli.py" 2>&1
+        $out = & $pyExe -m unittest discover -s $scriptsDst -p "test_dsh_search_cli.py" 2>&1
         $summary = ($out | Select-String -Pattern "^Ran \d+ tests" | Select-Object -First 1)
         $status = ($out | Select-String -Pattern "^OK|^FAILED" | Select-Object -First 1)
         if ($summary -and "$status" -match "OK") {

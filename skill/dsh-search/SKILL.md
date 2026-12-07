@@ -1,10 +1,10 @@
 ---
-name: newsearch
+name: dsh-search
 description: 通过 DeepSeek 检索网页，支持两种模式：api 模式直接调用 DeepSeek Search API 只返回检索结果（不依赖任何模型，任何 LLM 都能用，缺省）；tools 模式经 /v1/messages 的服务端搜索工具由模型检索并作答。需要查实时信息、核实事实时使用。
 version: 2.0.0
 ---
 
-# newsearch
+# dsh-search
 
 `search` 联网检索，支持两种模式，在 `runtime.conf` 的 `Mode` 里选：
 
@@ -28,7 +28,7 @@ version: 2.0.0
 
 ```
 Runtime: python
-Command: /home/you/.dsh/skills/newsearch/.venv/bin/python /home/you/.dsh/skills/newsearch/scripts/newsearch_cli.py
+Command: /home/you/.dsh/skills/dsh-search/.venv/bin/python /home/you/.dsh/skills/dsh-search/scripts/dsh_search_cli.py
 Mode: api
 SearchApiBaseURL: https://your-gateway.example.com/v1/tools
 Log: true
@@ -36,10 +36,10 @@ LogDir: logs
 LogQuery: true
 ```
 
-安装 skill 时须把 `Command` 写成这台机器上**真实存在**的解释器路径和 `newsearch_cli.py` 的绝对路径。读取方式：
+安装 skill 时须把 `Command` 写成这台机器上**真实存在**的解释器路径和 `dsh_search_cli.py` 的绝对路径。读取方式：
 
 ```powershell
-$conf = Get-Content "$env:USERPROFILE\.dsh\skills\newsearch\runtime.conf"
+$conf = Get-Content "$env:USERPROFILE\.dsh\skills\dsh-search\runtime.conf"
 $cmd  = ($conf | Where-Object { $_ -match '^\s*Command\s*:' }) -replace '^\s*Command\s*:\s*', ''
 ```
 
@@ -170,7 +170,7 @@ Windows 控制台常为 GBK（代码页 936）。CLI 已做兼容：遇到底层
 
 tools 模式按 DeepSeek peak 价估算单次费用，`--pretty` 末尾输出一行，JSON 的 `cost` 字段为分项明细。
 
-价格常量位于 `newsearch_cli.py` 顶部（元 / 百万 token），可直接修改：
+价格常量位于 `dsh_search_cli.py` 顶部（元 / 百万 token），可直接修改：
 
 ```python
 PRICE_INPUT = 2.0        # 输入
@@ -188,10 +188,10 @@ api 模式不产生模型 token 费用；Search API 本身按调用次数计费�
 
 ## 源码与部署
 
-唯一真源是仓库内 `skill/newsearch/`；用户级目录是部署副本。修改后重新部署：
+唯一真源是仓库内 `skill/dsh-search/`；用户级目录是部署副本。修改后重新部署：
 
 ```powershell
-Copy-Item .\skill\newsearch\* "$env:USERPROFILE\.dsh\skills\newsearch\" -Recurse -Force
+Copy-Item .\skill\dsh-search\* "$env:USERPROFILE\.dsh\skills\dsh-search\" -Recurse -Force
 ```
 
 或直接跑仓库里的 `install.ps1` / `install.sh` 重新安装。

@@ -1,8 +1,8 @@
-# newsearch
+# dsh-search
 
 **把 DeepSeek 官方的网页检索能力，做成一条任何模型都能调的命令行。**
 
-`newsearch` 是一个 DSH（DeepSeek Harness）技能，它把 DeepSeek 的检索服务包成一个零依赖的 CLI：给一个查询，拿回结构化的网页检索结果。它本身不是模型，不生成答案——正因如此，任何 LLM、任何 harness、甚至一个 shell 脚本都能用它。
+`dsh-search` 是一个 DSH（DeepSeek Harness）技能，它把 DeepSeek 的检索服务包成一个零依赖的 CLI：给一个查询，拿回结构化的网页检索结果。它本身不是模型，不生成答案——正因如此，任何 LLM、任何 harness、甚至一个 shell 脚本都能用它。
 
 - 版本 `2.0.0`，Python 3.10+，**零第三方依赖**（只用标准库）
 - 112 项单元测试
@@ -29,7 +29,7 @@
 | 让模型调内置的 `web_search` | 绑死在某个厂商的 harness 里，换模型/换框架就得重写 |
 | **调官方搜索 API** | 唯一问题是「贵不贵、麻不麻烦」 |
 
-`newsearch` 走的是第三条，并且把「贵」和「麻烦」都压到了很低。
+`dsh-search` 走的是第三条，并且把「贵」和「麻烦」都压到了很低。
 
 ## 好处
 
@@ -84,7 +84,7 @@
 
 ### vs. 网页搜索 / 内置 web_search
 
-内置 `web_search` 是 harness 送的，换框架就没了，而且通常只回一句话的短片段。手动/自动爬搜索结果页则永远在和反爬、DOM 变更搏斗。`newsearch` 是稳定接口 + 固定字段，代价是**排序和召回由 DeepSeek 决定**，你不能指定站点、时间范围或语言——要精确控制就得自己写。
+内置 `web_search` 是 harness 送的，换框架就没了，而且通常只回一句话的短片段。手动/自动爬搜索结果页则永远在和反爬、DOM 变更搏斗。`dsh-search` 是稳定接口 + 固定字段，代价是**排序和召回由 DeepSeek 决定**，你不能指定站点、时间范围或语言——要精确控制就得自己写。
 
 ### vs. 其他 AI 服务商的搜索 API
 
@@ -105,12 +105,12 @@
 
 ### vs. 免费方案（如 anysearch）
 
-anysearch 这类免费 skill 很实用：零成本、支持垂直域搜索/批量/URL 提取。实测它在 **~1.6 秒**返回，结果比 `newsearch` 更浅——摘要短，通常没有 `date` / `site_name`。
+anysearch 这类免费 skill 很实用：零成本、支持垂直域搜索/批量/URL 提取。实测它在 **~1.6 秒**返回，结果比 `dsh-search` 更浅——摘要短，通常没有 `date` / `site_name`。
 
 所以选择很直接：
 
 - **只要链接列表、能自己抓正文** → anysearch 就够，且免费
-- **要能直接喂给模型的高密度摘要 + 时间锚点** → `newsearch`，¥0.005 一次，边际成本可以忽略
+- **要能直接喂给模型的高密度摘要 + 时间锚点** → `dsh-search`，¥0.005 一次，边际成本可以忽略
 
 ## 什么时候别用它
 
@@ -135,22 +135,22 @@ cd dsh-search
 
 | 平台 | 脚本 |
 |---|---|
-| Windows | [`skill/newsearch/install.ps1`](skill/newsearch/install.ps1) |
-| Linux / macOS | [`skill/newsearch/install.sh`](skill/newsearch/install.sh) |
+| Windows | [`skill/dsh-search/install.ps1`](skill/dsh-search/install.ps1) |
+| Linux / macOS | [`skill/dsh-search/install.sh`](skill/dsh-search/install.sh) |
 
 脚本必须和 `SKILL.md` 放在同一目录（它会自检），所以要先 `cd` 进去：
 
 ```powershell
-cd skill\newsearch
+cd skill\dsh-search
 .\install.ps1
 ```
 
 ```bash
-cd skill/newsearch
+cd skill/dsh-search
 ./install.sh
 ```
 
-默认装到 `~/.dsh/skills/newsearch`，在技能目录下建 `.venv`，`Mode: api`。
+默认装到 `~/.dsh/skills/dsh-search`，在技能目录下建 `.venv`，`Mode: api`。
 
 安装器做的事：复制文件 → 处理 `.env` → 按需创建 venv → 生成 `runtime.conf`（写入真实绝对路径）→ 自检。
 
@@ -161,7 +161,7 @@ cd skill/newsearch
 安装器会生成 `.env` 模板（已有则原样保留）。编辑它，至少填 `API_KEY`；`tools` 模式还需要 `BASE_URL`（见[配置](#配置)）：
 
 ```bash
-${EDITOR:-notepad} ~/.dsh/skills/newsearch/.env
+${EDITOR:-notepad} ~/.dsh/skills/dsh-search/.env
 ```
 
 ### 常用参数
@@ -169,7 +169,7 @@ ${EDITOR:-notepad} ~/.dsh/skills/newsearch/.env
 | PS1 | SH | 说明 | 默认 |
 |---|---|---|---|
 | `-Python` | `--python` | `venv` \| `system` \| 解释器路径 | `venv` |
-| `-Dest` | `--dest` | 安装目标 | `~/.dsh/skills/newsearch` |
+| `-Dest` | `--dest` | 安装目标 | `~/.dsh/skills/dsh-search` |
 | `-Mode` | `--mode` | `api` \| `tools` | `api` |
 | `-SearchApiBaseUrl` | `--search-api-base-url` | Search API base（写到 `/v1/tools`） | 空（按 `BASE_URL` 推导） |
 | `-Force` | `--force` | 目标已存在时直接覆盖 | 关闭 |
@@ -197,7 +197,7 @@ BASE_URL=https://your-gateway.example.com/
 
 ```ini
 Runtime: python
-Command: /home/you/.dsh/skills/newsearch/.venv/bin/python /home/you/.dsh/skills/newsearch/scripts/newsearch_cli.py
+Command: /home/you/.dsh/skills/dsh-search/.venv/bin/python /home/you/.dsh/skills/dsh-search/scripts/dsh_search_cli.py
 Mode: api
 SearchApiBaseURL: https://your-gateway.example.com/v1/tools
 Log: true
@@ -244,27 +244,27 @@ eval "$CMD search 'DeepSeek 最新模型' --pretty"
 ## 目录
 
 ```
-skill/newsearch/
+skill/dsh-search/
   SKILL.md                 技能定义（DSH 靠它判断何时触发）
   README.md                完整文档
   install.ps1              Windows 安装器（带 UTF-8 BOM，PS 5.1 必需）
   install.sh               Linux / macOS 安装器
   runtime.conf             运行配置（安装时生成）
   scripts/
-    newsearch_cli.py       CLI 本体
-    test_newsearch_cli.py  112 项单元测试
+    dsh_search_cli.py       CLI 本体
+    test_dsh_search_cli.py  112 项单元测试
 ```
 
 ---
 
 ## 文档
 
-两种模式怎么选、输出格式、退出码、费用口径、开发与测试，见 [`skill/newsearch/README.md`](skill/newsearch/README.md)。
+两种模式怎么选、输出格式、退出码、费用口径、开发与测试，见 [`skill/dsh-search/README.md`](skill/dsh-search/README.md)。
 
 ## 测试
 
 ```powershell
-python -m unittest discover -s skill/newsearch/scripts -p "test_newsearch_cli.py"
+python -m unittest discover -s skill/dsh-search/scripts -p "test_dsh_search_cli.py"
 ```
 
 ---
@@ -272,5 +272,5 @@ python -m unittest discover -s skill/newsearch/scripts -p "test_newsearch_cli.py
 ## 说明
 
 - 检索本身由 DeepSeek 的 Search API / 服务端搜索工具完成。本仓库不含检索实现，只负责调用与格式化。
-- `tools` 模式的费用按 DeepSeek peak 价常量估算（可在 `newsearch_cli.py` 顶部改），是参考值，不是账单承诺。
+- `tools` 模式的费用按 DeepSeek peak 价常量估算（可在 `dsh_search_cli.py` 顶部改），是参考值，不是账单承诺。
 - 报价数据是调研快照，会变；承诺以 DeepSeek 官方页面为准。

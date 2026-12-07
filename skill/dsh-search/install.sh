@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# newsearch skill 安装脚本（Linux / macOS）
+# dsh-search skill 安装脚本（Linux / macOS）
 #
-# 把 newsearch skill 安装到用户级 skill 目录，并根据选择配置 Python 运行时：
+# 把 dsh-search skill 安装到用户级 skill 目录，并根据选择配置 Python 运行时：
 #   - venv  ：在技能目录下创建 .venv（默认）
 #   - system：使用系统 Python
 #   - <路径>：使用指定的 Python 解释器
@@ -10,11 +10,11 @@
 #   ./install.sh                         # 默认：用户级目录 + 技能目录下建 .venv
 #   ./install.sh --python system         # 使用系统 Python
 #   ./install.sh --python /usr/bin/python3.12
-#   ./install.sh --dest ~/mytools/newsearch --force
+#   ./install.sh --dest ~/mytools/dsh-search --force
 #
 # 选项：
 #   --python <venv|system|路径>  运行时来源，默认 venv
-#   --dest <目录>                安装目标，默认 ~/.dsh/skills/newsearch
+#   --dest <目录>                安装目标，默认 ~/.dsh/skills/dsh-search
 #   --mode <api|tools>           工作模式，默认 api
 #   --search-api-base-url <URL>  Search API base，写到 /v1/tools 为止；留空则按 BASE_URL 推导
 #   --force                      目标已存在时直接覆盖（默认先备份）
@@ -71,11 +71,11 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -f "$SCRIPT_DIR/SKILL.md" ] || fail "找不到 SKILL.md，install.sh 必须放在 skill 根目录（与 SKILL.md 同级）"
 
-printf '%snewsearch 安装程序%s\n' "$C_WHITE" "$C_OFF"
+printf '%sdsh-search 安装程序%s\n' "$C_WHITE" "$C_OFF"
 echo "源目录: $SCRIPT_DIR"
 
 # ---------- 解析目标目录 ----------
-[ -n "$DEST" ] || DEST="$HOME/.dsh/skills/newsearch"
+[ -n "$DEST" ] || DEST="$HOME/.dsh/skills/dsh-search"
 # 展开 ~
 case "$DEST" in "~"/*) DEST="$HOME/${DEST#\~/}" ;; esac
 echo "目标目录: $DEST"
@@ -128,7 +128,7 @@ EOF
         V="$(check_python_version "$PY_EXE")" || fail "指定的 Python 无法执行：$PY_EXE"
         case "$V" in
             3.10|3.11|3.12|3.13|3.14|3.1[5-9]|3.[2-9][0-9]) ;;
-            *) fail "newsearch 需要 Python 3.10 及以上，当前为 $V" ;;
+            *) fail "dsh-search 需要 Python 3.10 及以上，当前为 $V" ;;
         esac
         ok "使用指定 Python：$PY_EXE（$V）"
         ;;
@@ -173,7 +173,7 @@ fi
 # 已有 .env 要先暂存：目录整体重建会把它一起删掉，而用户凭据不该被覆盖
 PRESERVED_ENV=""
 if [ -f "$DEST/.env" ]; then
-    PRESERVED_ENV="$(mktemp "${TMPDIR:-/tmp}/newsearch-env-XXXXXX")"
+    PRESERVED_ENV="$(mktemp "${TMPDIR:-/tmp}/dsh-search-env-XXXXXX")"
     cp "$DEST/.env" "$PRESERVED_ENV"
 fi
 
@@ -223,7 +223,7 @@ elif [ -f "$ENV_SRC" ]; then
     ok "已从源目录复制 .env"
 else
     cat > "$ENV_DST" <<'EOF'
-# newsearch 网关凭据
+# dsh-search 网关凭据
 # 从 newapi 获取，必填（tools 模式用；api 模式仅用 SEARCH_API_KEY 时可不填 BASE_URL）
 BASE_URL=
 API_KEY=
@@ -237,7 +237,7 @@ EOF
 fi
 
 # ---------- 创建 venv ----------
-CLI_PATH="$DEST/scripts/newsearch_cli.py"
+CLI_PATH="$DEST/scripts/dsh_search_cli.py"
 
 if [ "$USE_VENV" -eq 1 ]; then
     step "创建虚拟环境"
@@ -283,9 +283,9 @@ if [ "$SKIP_VERIFY" -eq 0 ]; then
         warn "--version 执行失败：$VERSION_OUT"
     fi
 
-    TEST_FILE="$DEST/scripts/test_newsearch_cli.py"
+    TEST_FILE="$DEST/scripts/test_dsh_search_cli.py"
     if [ -f "$TEST_FILE" ]; then
-        if TEST_OUT="$("$PY_EXE" -m unittest discover -s "$DEST/scripts" -p "test_newsearch_cli.py" 2>&1)"; then
+        if TEST_OUT="$("$PY_EXE" -m unittest discover -s "$DEST/scripts" -p "test_dsh_search_cli.py" 2>&1)"; then
             RAN="$(printf '%s\n' "$TEST_OUT" | grep -E '^Ran ' | head -1)"
             ok "单元测试：$RAN OK"
         else

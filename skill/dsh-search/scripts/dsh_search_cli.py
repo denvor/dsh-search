@@ -1,4 +1,8 @@
-"""newsearch CLI —— 通过 newapi 使用 DeepSeek 服务端搜索/读链工具。"""
+"""dsh-search CLI —— 通过 DeepSeek 检索网页。
+
+api 模式直接调 Search API，只回检索结果；tools 模式经 /v1/messages 的
+服务端搜索工具，由模型检索并作答。
+"""
 from __future__ import annotations
 
 import argparse
@@ -644,10 +648,10 @@ def write_log(log_dir: str, message: str, api_key: str | None = None) -> None:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="newsearch",
+        prog="dsh-search",
         description="通过 DeepSeek Search API（api 模式）或服务端搜索工具（tools 模式）检索网页。",
     )
-    parser.add_argument("--version", action="version", version=f"newsearch {__version__}")
+    parser.add_argument("--version", action="version", version=f"dsh-search {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("search", help="联网检索")
     p.add_argument("query", metavar="QUERY")
